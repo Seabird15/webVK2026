@@ -313,14 +313,14 @@ const quickAccessLinks = computed(() => {
   if (sesionActiva.value === 'jugadora') {
     accesos[0] = {
       ...accesos[0],
-      label: 'Mi perfil',
+      label: 'Entrenamientos',
       description: jugadoraData.value?.nombre
         ? `Sesión iniciada · ${jugadoraData.value.nombre}`
         : 'Sesión iniciada',
-      path: '/perfil',
+      path: '/entrenamientos',
       avatar: jugadoraData.value?.fotoPerfil || '',
       signedIn: true,
-      ariaLabel: 'Sesión de jugadora iniciada. Ir a mi perfil'
+      ariaLabel: 'Sesión de jugadora iniciada. Ir a entrenamientos'
     };
   } else if (sesionActiva.value === 'admin') {
     accesos[1] = {
