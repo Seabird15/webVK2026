@@ -46,7 +46,30 @@
 
     <!-- Lista de galerías -->
     <div class="space-y-6">
-      <h3 class="text-2xl font-bold text-black">Galerías Actuales</h3>
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h3 class="text-2xl font-bold text-black">Galerías Actuales</h3>
+        <button
+          type="button"
+          :disabled="cargando || migrandoFotosWebp"
+          class="min-h-11 rounded-lg border border-primary px-4 py-2 text-sm font-bold text-gray-900 hover:bg-primary/10 disabled:opacity-50"
+          @click="confirmarConversionFotosWebp"
+        >
+          {{ migrandoFotosWebp ? 'Convirtiendo fotos…' : 'Optimizar fotos existentes a WebP' }}
+        </button>
+      </div>
+
+      <div
+        v-if="resultadoMigracionWebp"
+        class="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-800"
+        :role="resultadoMigracionWebp.errores.length || resultadoMigracionWebp.fallo ? 'alert' : 'status'"
+      >
+        <p>{{ resultadoMigracionWebp.mensaje }}</p>
+        <ul v-if="resultadoMigracionWebp.errores.length" class="mt-2 list-inside list-disc">
+          <li v-for="(error, indice) in resultadoMigracionWebp.errores" :key="`${error.galeria}-${indice}`">
+            {{ error.galeria }}<span v-if="error.foto"> · {{ error.foto }}</span>: {{ error.mensaje }}
+          </li>
+        </ul>
+      </div>
       
       <div v-if="galerias.length === 0" class="text-center py-8 text-gray-500">
         No hay galerías creadas aún
@@ -147,11 +170,14 @@ import {
   eliminarGaleria,
   subirFotoGaleria,
   agregarFotoAGaleria,
-  eliminarFotoDeGaleria
+  eliminarFotoDeGaleria,
+  convertirGaleriasExistentesAWebp
 } from '../firebase/galerias';
 
 const galerias = ref([]);
 const cargando = ref(false);
+const migrandoFotosWebp = ref(false);
+const resultadoMigracionWebp = ref(null);
 const fotosSeleccionadas = ref({});
 
 const formularioGaleria = ref({
@@ -223,6 +249,42 @@ const subirFotosGaleria = async (galeriaId) => {
   } finally {
     cargando.value = false;
   }
+};
+
+const confirmarConversionFotosWebp = () => {
+  resultadoMigracionWebp.value = null;
+  modalConfig.value = {
+    titulo: 'Optimizar galerías a WebP',
+    mensaje: 'Se crearán versiones WebP de las fotos existentes y se actualizarán sus enlaces en Firebase.',
+    detalles: 'Los archivos originales se conservarán en Storage. Las fotos que ya sean WebP se omitirán.',
+    tipo: 'warning',
+    textoConfirmar: 'Optimizar fotos',
+    accion: async () => {
+      migrandoFotosWebp.value = true;
+      modalCargando.value = true;
+
+      try {
+        const resultado = await convertirGaleriasExistentesAWebp();
+        await cargarGalerias();
+        resultadoMigracionWebp.value = {
+          mensaje: `${resultado.convertidas} fotos convertidas; ${resultado.omitidas} ya estaban en WebP.${resultado.errores.length ? ` ${resultado.errores.length} fotos requieren atención.` : ''}`,
+          errores: resultado.errores
+        };
+        mostrarModal.value = false;
+      } catch (error) {
+        console.error('Error al convertir las galerías a WebP:', error);
+        resultadoMigracionWebp.value = {
+          mensaje: `No se pudo completar la conversión: ${error.message}`,
+          errores: [],
+          fallo: true
+        };
+      } finally {
+        migrandoFotosWebp.value = false;
+        modalCargando.value = false;
+      }
+    }
+  };
+  mostrarModal.value = true;
 };
 
 const actualizarOrden = async (id, nuevoOrden) => {

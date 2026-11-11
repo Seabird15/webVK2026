@@ -1,283 +1,301 @@
 <template>
-  <section class="fotos-page overflow-hidden bg-(--ft-bg) text-(--ft-text) min-h-screen">
+  <main class="min-h-dvh overflow-hidden bg-[#080b0c] text-white">
+    <section class="relative isolate flex min-h-[min(760px,88svh)] items-end">
+      <img
+        src="/fotos-vikingas/foto-club.webp"
+        alt=""
+        aria-hidden="true"
+        fetchpriority="high"
+        class="absolute inset-0 size-full object-cover object-[50%_42%]"
+      />
+      <div class="absolute inset-0 bg-black/55" aria-hidden="true"></div>
 
-    <!-- Hero -->
-    <div class="relative isolate">
-      <div class="absolute inset-0" aria-hidden="true">
-        <div class="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,17,18,0.18)_0%,rgba(11,17,18,0.78)_55%,rgba(11,17,18,0.98)_100%)]"></div>
-        <div class="absolute left-[-6%] top-16 h-56 w-56 rounded-full bg-(--ft-primary)/14 blur-3xl"></div>
-        <div class="absolute right-[-8%] top-0 h-64 w-64 rounded-full bg-(--ft-accent)/10 blur-3xl"></div>
-      </div>
-
-      <div class="relative z-10 mx-auto max-w-7xl px-4 pb-8 pt-14 sm:px-6 lg:px-8 lg:pb-12 lg:pt-18">
-        <p class="ft-fade text-sm font-semibold italic text-white/70 sm:text-base">
-          Momentos que cuentan la historia
+      <div class="relative z-10 mx-auto w-full max-w-7xl px-5 pb-20 pt-32 sm:px-8 sm:pb-24 lg:px-12">
+        <p class="mb-5 text-xs font-black uppercase tracking-[0.24em] text-primary sm:text-sm">
+          Club Deportivo Vikingas · Desde 2019
         </p>
-        <h1 class="ft-fade mt-4 uppercase leading-[0.88]" style="font-family: 'Gobold High', sans-serif; font-size: clamp(3.5rem, 12vw, 7.5rem);">
-          <span class="block text-transparent [-webkit-text-stroke:1.5px_rgba(247,255,253,0.85)]">Nuestra</span>
-          <span class="block text-white">Galería</span>
+        <h1 class="max-w-5xl text-balance text-6xl font-black uppercase leading-[0.82] sm:text-8xl lg:text-9xl" style="font-family: 'Gobold High', sans-serif;">
+          El club<br />
+          <span class="text-primary">en primera</span><br />
+          persona.
         </h1>
-        <p class="ft-fade mt-6 max-w-2xl text-[clamp(1rem,2.6vw,1.28rem)] leading-relaxed text-white/80">
-          Cada foto es un pedazo de lo que somos. Entrenamientos, partidos, abrazos y cancha compartida. Acá se ve lo que no cabe en un resultado.
-        </p>
-      </div>
-    </div>
-
-    <!-- Galerías -->
-    <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-
-      <div v-if="galerias.length === 0" class="ft-fade text-center py-16">
-        <p class="text-white/50 font-semibold">No hay galerías disponibles</p>
-      </div>
-
-      <div v-for="galeria in galerias" :key="galeria.id" class="mb-14">
-
-        <!-- DISEÑO CARRUSEL MÚLTIPLE (orden === 2) -->
-        <div v-if="galeria.orden === 2 && galeria.fotos && galeria.fotos.length > 0" class="ft-fade">
-          <div class="flex items-center gap-4 mb-8">
-            <h2 class="text-[clamp(1.6rem,4vw,2.4rem)] font-black uppercase leading-[0.95] text-white" style="font-family: 'Gobold High', sans-serif;">{{ galeria.titulo }}</h2>
-            <div class="flex-1 h-[3px] bg-(--ft-primary)/40 rounded-full"></div>
-          </div>
-
-          <!-- GRID ESTÁTICO (3 o menos fotos) -->
-          <div v-if="galeria.fotos.length <= 3" class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div v-for="foto in galeria.fotos" :key="foto.url" class="group relative overflow-hidden rounded-3xl border border-white/10 bg-white/5">
-              <img :src="foto.url" :alt="galeria.titulo" class="w-full h-80 md:h-96 object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-            </div>
-          </div>
-
-          <!-- CARRUSEL (más de 3 fotos) -->
-          <div v-else class="relative group">
-            <div class="relative overflow-hidden rounded-3xl border border-white/10 bg-white/5">
-              <div class="flex transition-transform duration-500 ease-out" :style="{ transform: `translateX(-${(indiceActual[galeria.id] || 0) * (100 / 3)}%)` }">
-                <div v-for="foto in galeria.fotos" :key="foto.url" class="w-1/3 shrink-0 px-1.5">
-                  <img :src="foto.url" :alt="galeria.titulo" class="w-full h-80 md:h-[500px] lg:h-[600px] object-cover rounded-2xl" />
-                </div>
-              </div>
-
-              <button v-if="(indiceActual[galeria.id] || 0) > 0" @click="fotoAnteriorOrden2(galeria.id, galeria.fotos.length)" class="absolute left-3 md:left-6 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-black shadow-xl transition-all hover:bg-(--ft-primary) hover:text-white hover:scale-110 opacity-0 group-hover:opacity-100 cursor-pointer md:h-12 md:w-12">
-                <span class="text-2xl font-bold">‹</span>
-              </button>
-              <button v-if="(indiceActual[galeria.id] || 0) < galeria.fotos.length - 3" @click="fotoSiguienteOrden2(galeria.id, galeria.fotos.length)" class="absolute right-3 md:right-6 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-black shadow-xl transition-all hover:bg-(--ft-primary) hover:text-white hover:scale-110 opacity-0 group-hover:opacity-100 cursor-pointer md:h-12 md:w-12">
-                <span class="text-2xl font-bold">›</span>
-              </button>
-
-              <div class="absolute bottom-4 right-4 rounded-full bg-(--ft-primary) px-4 py-1.5 text-xs font-black uppercase tracking-[0.12em] text-[#082022] shadow-lg">
-                {{ (indiceActual[galeria.id] || 0) + 1 }} / {{ galeria.fotos.length }}
-              </div>
-            </div>
-
-            <div class="flex justify-center gap-2 mt-5">
-              <button v-for="(_, idx) in galeria.fotos" :key="idx" @click="indiceActual[galeria.id] = idx" :class="['transition-all duration-300 rounded-full cursor-pointer', idx === (indiceActual[galeria.id] || 0) ? 'bg-(--ft-primary) w-8 h-2.5' : 'bg-white/20 w-2 h-2 hover:bg-white/40']" :title="`Foto ${idx + 1}`"></button>
-            </div>
-          </div>
-
-          <p v-if="galeria.descripcion" class="mt-4 text-sm leading-relaxed text-white/60">{{ galeria.descripcion }}</p>
-        </div>
-
-        <!-- DISEÑO DESTACADO (orden === 1) -->
-        <div v-if="galeria.orden === 1 && galeria.fotos && galeria.fotos.length > 0" class="ft-fade">
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <!-- Imagen principal -->
-            <div class="lg:col-span-2">
-              <div class="relative overflow-hidden rounded-3xl border-2 border-(--ft-primary)/30 bg-white/5">
-                <img :src="galeria.fotos[indiceActual[galeria.id] || 0].url" :alt="galeria.titulo" class="w-full h-96 md:h-[500px] object-cover" />
-
-                <button v-if="galeria.fotos.length > 1" @click="fotoAnterior(galeria.id, galeria.fotos.length)" class="absolute left-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white transition-all hover:bg-(--ft-primary) cursor-pointer">&#10094;</button>
-                <button v-if="galeria.fotos.length > 1" @click="fotoSiguiente(galeria.id, galeria.fotos.length)" class="absolute right-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white transition-all hover:bg-(--ft-primary) cursor-pointer">&#10095;</button>
-
-                <div v-if="galeria.fotos.length > 1" class="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
-                  <div v-for="(_, idx) in galeria.fotos" :key="idx" :class="['h-2 rounded-full transition-all', idx === (indiceActual[galeria.id] || 0) ? 'bg-(--ft-primary) w-6' : 'bg-white/40 w-2']"></div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Miniaturas -->
-            <div v-if="galeria.fotos.length > 1" class="grid grid-cols-2 gap-3">
-              <button v-for="(foto, idx) in galeria.fotos.slice(0, 4)" :key="idx" @click="indiceActual[galeria.id] = idx" :class="['relative overflow-hidden rounded-2xl border-2 transition-all duration-200 h-32 md:h-40 lg:h-48 cursor-pointer', idx === (indiceActual[galeria.id] || 0) ? 'border-(--ft-primary) shadow-lg scale-105' : 'border-white/10 hover:border-(--ft-primary)/40']">
-                <img :src="foto.url" :alt="`Miniatura ${idx}`" class="w-full h-full object-cover" />
-              </button>
-              <div v-if="galeria.fotos.length > 3" class="flex items-center justify-center rounded-2xl border border-white/10 bg-white/5">
-                <p class="text-sm font-black uppercase tracking-wide text-(--ft-primary)">+{{ galeria.fotos.length - 3 }} más</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="mt-6">
-            <h2 class="text-[clamp(1.4rem,3vw,1.8rem)] font-black uppercase text-white" style="font-family: 'Gobold High', sans-serif;">{{ galeria.titulo }}</h2>
-            <div class="mt-2 h-[3px] w-28 rounded-full bg-(--ft-primary)"></div>
-            <p v-if="galeria.descripcion" class="mt-3 text-sm leading-relaxed text-white/60">{{ galeria.descripcion }}</p>
-          </div>
-        </div>
-
-        <!-- DISEÑO ORDEN 3 (Imagen sola) -->
-        <div v-if="galeria.orden === 3 && galeria.fotos && galeria.fotos.length > 0" class="ft-fade">
-          <div class="flex items-center gap-4 mb-8">
-            <h2 class="text-[clamp(1.6rem,4vw,2.4rem)] font-black uppercase leading-[0.95] text-white whitespace-nowrap" style="font-family: 'Gobold High', sans-serif;">{{ galeria.titulo }}</h2>
-            <div class="flex-1 h-[3px] bg-(--ft-primary)/40 rounded-full"></div>
-          </div>
-
-          <div class="relative overflow-hidden rounded-3xl border border-white/10 bg-white/5 shadow-[0_22px_56px_rgba(0,0,0,0.18)]">
-            <img :src="galeria.fotos[0].url" :alt="galeria.titulo" class="w-full h-96 md:h-[500px] object-cover" />
-          </div>
-          <p v-if="galeria.descripcion" class="mt-4 text-sm leading-relaxed text-white/60">{{ galeria.descripcion }}</p>
-        </div>
-
-        <!-- DISEÑO ORDEN 4 (Carrusel flexible) -->
-        <div v-if="galeria.orden === 4 && galeria.fotos && galeria.fotos.length > 0" class="ft-fade">
-          <div class="flex items-center gap-4 mb-10">
-            <h2 class="text-[clamp(1.6rem,4vw,2.4rem)] font-black uppercase leading-[0.95] text-white whitespace-nowrap" style="font-family: 'Gobold High', sans-serif;">{{ galeria.titulo }}</h2>
-            <div class="flex-1 h-[3px] bg-(--ft-primary)/40 rounded-full"></div>
-          </div>
-
-          <!-- GRID ESTÁTICO (4 o menos) -->
-          <div v-if="galeria.fotos.length <= 4" :class="['grid gap-4', {
-            'grid-cols-1': galeria.fotos.length === 1,
-            'grid-cols-1 md:grid-cols-2': galeria.fotos.length === 2,
-            'grid-cols-1 md:grid-cols-3': galeria.fotos.length === 3,
-            'grid-cols-2 md:grid-cols-4': galeria.fotos.length === 4
-          }]">
-            <div v-for="foto in galeria.fotos" :key="foto.url" class="group relative overflow-hidden rounded-3xl border border-white/10 bg-white/5">
-              <img :src="foto.url" :alt="galeria.titulo" class="w-full h-64 md:h-80 object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-              <div class="absolute inset-0 bg-[linear-gradient(to_top,rgba(11,17,18,0.5),transparent)] opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-            </div>
-          </div>
-
-          <!-- CARRUSEL DINÁMICO (más de 4) -->
-          <div v-else class="relative group">
-            <div class="relative overflow-hidden rounded-3xl border border-white/10 bg-white/5">
-              <div class="flex transition-transform duration-700 ease-out" :style="{ transform: `translateX(-${(indiceActual[galeria.id] || 0) * (100 / obtenerColumnasCarrusel(galeria.fotos.length))}%)` }">
-                <div v-for="foto in galeria.fotos" :key="foto.url" :class="['shrink-0', {
-                  'w-1/2': obtenerColumnasCarrusel() === 2,
-                  'w-1/3': obtenerColumnasCarrusel() === 3,
-                  'w-1/4': obtenerColumnasCarrusel() === 4
-                }]">
-                  <img :src="foto.url" :alt="galeria.titulo" class="w-full h-80 md:h-96 object-cover" />
-                </div>
-              </div>
-
-              <button @click="fotoAnterior(galeria.id, galeria.fotos.length)" class="absolute left-3 md:left-6 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-black shadow-xl transition-all hover:bg-(--ft-primary) hover:text-white hover:scale-110 opacity-0 group-hover:opacity-100 cursor-pointer md:h-12 md:w-12">
-                <span class="text-2xl font-bold">‹</span>
-              </button>
-              <button @click="fotoSiguiente(galeria.id, galeria.fotos.length)" class="absolute right-3 md:right-6 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-black shadow-xl transition-all hover:bg-(--ft-primary) hover:text-white hover:scale-110 opacity-0 group-hover:opacity-100 cursor-pointer md:h-12 md:w-12">
-                <span class="text-2xl font-bold">›</span>
-              </button>
-
-              <div class="absolute bottom-4 right-4 rounded-full bg-(--ft-primary) px-4 py-1.5 text-xs font-black uppercase tracking-[0.12em] text-[#082022] shadow-lg">
-                {{ (indiceActual[galeria.id] || 0) + 1 }} / {{ galeria.fotos.length }}
-              </div>
-            </div>
-
-            <div class="flex justify-center gap-2 mt-6">
-              <button v-for="(_, idx) in galeria.fotos" :key="idx" @click="indiceActual[galeria.id] = idx" :class="['transition-all duration-300 rounded-full cursor-pointer', idx === (indiceActual[galeria.id] || 0) ? 'bg-(--ft-primary) w-10 h-2.5' : 'bg-white/20 w-2 h-2 hover:bg-white/40']" :title="`Foto ${idx + 1}`"></button>
-            </div>
-          </div>
-
-          <p v-if="galeria.descripcion" class="mt-5 text-sm leading-relaxed text-white/60 text-center md:text-left">{{ galeria.descripcion }}</p>
+        <div class="mt-8 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <p class="max-w-xl text-pretty text-base leading-relaxed text-white/85 sm:text-lg">
+            Somos equipo dentro y fuera de la cancha. Una historia hecha de jugadoras, familias, goles y todo lo que vivimos juntas.
+          </p>
+          <a
+            href="#galeria"
+            class="inline-flex min-h-12 w-fit items-center gap-3 border-b-2 border-primary pb-2 text-sm font-black uppercase tracking-[0.12em] text-white transition-colors hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+          >
+            Explorar el álbum
+            <span aria-hidden="true" class="text-xl">↓</span>
+          </a>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- Frase cierre -->
-    <div class="ft-fade mx-auto max-w-7xl border-t border-white/10 px-4 py-12 text-center sm:px-6 lg:px-8 lg:py-16">
-      <p class="mx-auto max-w-3xl text-[clamp(1.8rem,4vw,3.6rem)] font-black italic leading-tight text-white" style="font-family: 'Gobold High', sans-serif;">
-        Cada foto es un recuerdo de cancha, de grupo, de un club que se vive de verdad.
+    <section id="galeria" class="mx-auto max-w-7xl px-5 pb-20 pt-10 sm:px-8 sm:pb-28 lg:px-12">
+      <div class="mb-10 flex flex-wrap items-end justify-between gap-5 border-b border-white/15 pb-6">
+        <div>
+          <p class="mb-2 text-xs font-black uppercase tracking-[0.2em] text-primary">Un club, muchas historias</p>
+          <h2 class="text-balance text-3xl font-black uppercase sm:text-5xl" style="font-family: 'Gobold High', sans-serif;">
+            Mirá de cerca
+          </h2>
+        </div>
+        <p class="text-sm font-bold tabular-nums text-white/55">{{ fotos.length }} momentos</p>
+      </div>
+
+      <nav class="mb-8 flex flex-wrap gap-2" aria-label="Filtrar fotos por categoría">
+        <button
+          v-for="categoria in categorias"
+          :key="categoria.id"
+          type="button"
+          :aria-pressed="categoriaActiva === categoria.id"
+          class="min-h-11 shrink-0 rounded-full border px-5 text-xs font-black uppercase tracking-[0.12em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          :class="categoriaActiva === categoria.id
+            ? 'border-primary bg-primary text-[#06100f]'
+            : 'border-white/20 text-white/70 hover:border-white/60 hover:text-white'"
+          @click="categoriaActiva = categoria.id"
+        >
+          {{ categoria.nombre }}
+        </button>
+      </nav>
+
+      <p v-if="errorGalerias" class="mb-6 rounded-xl border border-red-300/30 bg-red-950/40 p-4 text-sm text-red-100" role="alert">
+        No pudimos cargar los álbumes adicionales desde el sitio. Las fotos de esta página siguen disponibles.
+        <button
+          type="button"
+          class="ml-2 min-h-11 font-bold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          @click="cargarGalerias"
+        >
+          Reintentar
+        </button>
       </p>
-    </div>
-  </section>
+      <p v-else-if="cargandoGalerias" class="mb-6 text-sm text-white/55" role="status">
+        Cargando álbumes del club…
+      </p>
+
+      <div
+        v-if="fotosFiltradas.length"
+        class="columns-2 gap-3 sm:gap-4 lg:columns-3"
+      >
+        <button
+          v-for="foto in fotosFiltradas"
+          :key="foto.id"
+          type="button"
+          :aria-label="`Ampliar foto: ${foto.titulo}`"
+          class="group relative mb-3 inline-block w-full break-inside-avoid overflow-hidden bg-[#151a1b] text-left focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary sm:mb-4"
+          @click="abrirFoto(foto)"
+        >
+          <img
+            :src="foto.url"
+            :alt="foto.alt"
+            loading="lazy"
+            decoding="async"
+            class="block h-auto w-full object-contain"
+          />
+          <span class="absolute inset-0 bg-black/0 transition-colors duration-200 group-hover:bg-black/25" aria-hidden="true"></span>
+          <span class="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-black/65 p-4 sm:p-5">
+            <span>
+              <span class="block text-[10px] font-black uppercase tracking-[0.18em] text-primary">{{ etiquetaCategoria(foto.categoria) }}</span>
+              <span class="mt-1 block text-sm font-black uppercase text-white sm:text-base">{{ foto.titulo }}</span>
+            </span>
+            <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-full border border-white/50 text-lg text-white">↗</span>
+          </span>
+        </button>
+      </div>
+
+      <div v-else class="border border-dashed border-white/20 px-6 py-16 text-center">
+        <p class="text-lg font-bold text-white">Todavía no hay fotos en esta categoría.</p>
+        <button
+          type="button"
+          class="mt-5 min-h-11 rounded-full border border-primary px-5 text-xs font-black uppercase text-primary hover:bg-primary hover:text-[#06100f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          @click="categoriaActiva = 'todas'"
+        >
+          Ver todas las fotos
+        </button>
+      </div>
+    </section>
+
+    <footer class="border-t border-white/15 px-5 py-14 text-center sm:px-8">
+      <p class="text-xs font-black uppercase tracking-[0.22em] text-primary">CD Vikingas</p>
+      <p class="mx-auto mt-4 max-w-3xl text-balance text-3xl font-black uppercase leading-tight sm:text-5xl" style="font-family: 'Gobold High', sans-serif;">
+        El fútbol nos reúne.<br />El equipo nos hace familia.
+      </p>
+    </footer>
+
+    <dialog
+      ref="dialogoFoto"
+      class="m-auto max-h-[92dvh] w-[min(96vw,1280px)] max-w-none overflow-hidden border border-white/15 bg-[#080b0c] p-0 text-white backdrop:bg-black/90"
+      aria-label="Foto ampliada"
+      @cancel.prevent="cerrarFoto"
+      @close="fotoSeleccionada = null"
+      @click.self="cerrarFoto"
+      @keydown="manejarTeclasFoto"
+    >
+      <div v-if="fotoSeleccionada" class="relative grid max-h-[92dvh] grid-rows-[1fr_auto]">
+        <button
+          type="button"
+          class="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-black/75 text-2xl text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          aria-label="Cerrar foto ampliada"
+          @click="cerrarFoto"
+        >
+          ×
+        </button>
+        <img
+          :src="fotoSeleccionada.url"
+          :alt="fotoSeleccionada.alt"
+          class="max-h-[78dvh] w-full object-contain"
+        />
+        <div class="flex min-h-16 items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <button
+            type="button"
+            class="min-h-11 min-w-11 rounded-full border border-white/25 px-4 text-sm font-bold hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            aria-label="Ver foto anterior"
+            @click="navegarFoto(-1)"
+          >
+            <span aria-hidden="true">←</span><span class="sr-only">Anterior</span>
+          </button>
+          <p class="text-center">
+            <span class="block text-[10px] font-black uppercase tracking-[0.18em] text-primary">{{ etiquetaCategoria(fotoSeleccionada.categoria) }}</span>
+            <span class="mt-1 block text-sm font-bold">{{ fotoSeleccionada.titulo }}</span>
+          </p>
+          <button
+            type="button"
+            class="min-h-11 min-w-11 rounded-full border border-white/25 px-4 text-sm font-bold hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            aria-label="Ver foto siguiente"
+            @click="navegarFoto(1)"
+          >
+            <span aria-hidden="true">→</span><span class="sr-only">Siguiente</span>
+          </button>
+        </div>
+      </div>
+    </dialog>
+  </main>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { obtenerGalerias } from '../firebase/galerias';
-import { useLoader } from '../composables/useLoader.js';
 
-const { show, hide } = useLoader();
+const categorias = [
+  { id: 'todas', nombre: 'Todas' },
+  { id: 'club', nombre: 'El club' },
+  { id: 'serie-b', nombre: 'Serie B' },
+  { id: 'serie-c', nombre: 'Serie C' },
+  { id: 'escuela', nombre: 'Escuela' },
+  { id: 'retratos', nombre: 'Retratos' }
+];
+
+const fotosLocales = [
+  { id: 'club', archivo: 'foto-club.webp', categoria: 'club', titulo: 'Vikingas, juntas', alt: 'Jugadoras y comunidad de CD Vikingas reunidas en la cancha' },
+  { id: 'serie-b-portada', archivo: 'serie-b-principal.webp', categoria: 'serie-b', titulo: 'Serie B · el equipo', alt: 'Jugadoras de la Serie B de CD Vikingas' },
+  { id: 'serie-c-portada', archivo: 'serie-c-principal.webp', categoria: 'serie-c', titulo: 'Serie C · el equipo', alt: 'Jugadoras de la Serie C de CD Vikingas' },
+  { id: 'escuela', archivo: 'escuela.webp', categoria: 'escuela', titulo: 'Escuela formativa', alt: 'Jugadoras de la Escuela Formativa Vikingas en la cancha' },
+  { id: 'escuela-2', archivo: 'escuela-2.webp', categoria: 'escuela', titulo: 'Crecer jugando', alt: 'Equipo de la Escuela Formativa Vikingas' },
+  { id: 'grupo-serie-b', archivo: 'foto-4personas-serieb.webp', categoria: 'serie-b', titulo: 'Serie B · compañeras', alt: 'Compañeras de la Serie B posando juntas' },
+  { id: 'grupo-serie-c', archivo: 'foto-4personas-seriec.webp', categoria: 'serie-c', titulo: 'Serie C · compañeras', alt: 'Compañeras de la Serie C posando juntas' },
+  { id: 'grupo-dos', archivo: 'foto-dos-personas.webp', categoria: 'club', titulo: 'Dentro y fuera de cancha', alt: 'Dos integrantes del club compartiendo un momento' },
+  { id: 'grupo-dos-1', archivo: 'foto-dos-personas-1.webp', categoria: 'club', titulo: 'Somos equipo', alt: 'Integrantes de Vikingas juntas en la cancha' },
+  { id: 'grupo-dos-2', archivo: 'foto-dos-personas-2.webp', categoria: 'club', titulo: 'Una misma camiseta', alt: 'Compañeras de Vikingas en un retrato grupal' },
+  { id: 'grupo-dos-3', archivo: 'foto-dos-personas-3.webp', categoria: 'club', titulo: 'La fuerza del grupo', alt: 'Integrantes del club posando juntas' },
+  { id: 'retrato-1', archivo: 'foto-individual.webp', categoria: 'retratos', titulo: 'Retrato Vikinga', alt: 'Retrato individual de una jugadora Vikinga' },
+  { id: 'retrato-2', archivo: 'foto-individual-2.webp', categoria: 'retratos', titulo: 'Retrato Vikinga', alt: 'Retrato de una jugadora de CD Vikingas' },
+  { id: 'retrato-3', archivo: 'foto-individual-3.webp', categoria: 'retratos', titulo: 'Retrato Vikinga', alt: 'Retrato individual de una jugadora de Vikingas' },
+  { id: 'retrato-4', archivo: 'foto-individual-4.webp', categoria: 'retratos', titulo: 'Retrato Vikinga', alt: 'Retrato individual de una futbolista Vikinga' },
+  { id: 'retrato-5', archivo: 'foto-individual-5.webp', categoria: 'retratos', titulo: 'Retrato Vikinga', alt: 'Retrato de una integrante de CD Vikingas' },
+  { id: 'retrato-6', archivo: 'foto-individual-6.webp', categoria: 'retratos', titulo: 'Retrato Vikinga', alt: 'Retrato de una jugadora Vikinga con su camiseta' },
+  { id: 'retrato-7', archivo: 'foto-individual-7.webp', categoria: 'retratos', titulo: 'Retrato Vikinga', alt: 'Retrato individual de una futbolista de Vikingas' },
+  { id: 'retrato-8', archivo: 'foto-individual-8.webp', categoria: 'retratos', titulo: 'Retrato Vikinga', alt: 'Retrato individual de una jugadora de CD Vikingas' },
+  { id: 'retrato-9', archivo: 'foto-individual-9.webp', categoria: 'retratos', titulo: 'Retrato Vikinga', alt: 'Retrato de una integrante del club Vikingas' }
+].map((foto) => ({
+  ...foto,
+  url: `/fotos-vikingas/${foto.archivo}`
+}));
+
 const galerias = ref([]);
-const indiceActual = ref({});
+const cargandoGalerias = ref(false);
+const errorGalerias = ref(false);
+const categoriaActiva = ref('todas');
+const dialogoFoto = ref(null);
+const fotoSeleccionada = ref(null);
+
+const clasificarGaleria = (galeria, foto) => {
+  const texto = `${galeria?.titulo || ''} ${galeria?.descripcion || ''} ${foto?.nombre || ''}`
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  if (/\bserie\s*c\b|\bseriec\b/.test(texto)) return 'serie-c';
+  if (/\bserie\s*b\b|\bascenso\b/.test(texto)) return 'serie-b';
+  if (/\bescuela\b|\bformativa\b/.test(texto)) return 'escuela';
+  if (/\bindividual\b|\bretrato\b/.test(texto)) return 'retratos';
+  return 'club';
+};
+
+const fotosAdicionales = computed(() => galerias.value.flatMap((galeria) =>
+  (Array.isArray(galeria.fotos) ? galeria.fotos : [])
+    .filter((foto) => typeof foto?.url === 'string' && foto.url.trim())
+    .map((foto, indice) => ({
+      id: `galeria-${galeria.id}-${indice}`,
+      url: foto.url,
+      categoria: clasificarGaleria(galeria, foto),
+      titulo: foto.nombre || galeria.titulo || 'Álbum Vikingas',
+      alt: `${galeria.titulo || 'Álbum Vikingas'} · ${foto.nombre || 'foto del club'}`
+    }))
+));
+
+const fotos = computed(() => [...fotosLocales, ...fotosAdicionales.value]);
+const fotosFiltradas = computed(() => categoriaActiva.value === 'todas'
+  ? fotos.value
+  : fotos.value.filter((foto) => foto.categoria === categoriaActiva.value)
+);
+
+const etiquetaCategoria = (categoria) => categorias.find((item) => item.id === categoria)?.nombre || 'El club';
 
 const cargarGalerias = async () => {
+  cargandoGalerias.value = true;
+  errorGalerias.value = false;
+
   try {
-    show('Cargando galerías...');
     galerias.value = await obtenerGalerias();
-    // Inicializar índices
-    galerias.value.forEach(g => {
-      indiceActual.value[g.id] = 0;
-    });
   } catch (error) {
-    // // console.error('Error al cargar galerías:', error);
+    errorGalerias.value = true;
+    console.error('Error al cargar galerías de Fotos:', error);
   } finally {
-    hide();
+    cargandoGalerias.value = false;
   }
 };
 
-const fotoSiguiente = (galeriaId, total) => {
-  const actual = indiceActual.value[galeriaId] || 0;
-  indiceActual.value[galeriaId] = (actual + 1) % total;
+const abrirFoto = (foto) => {
+  fotoSeleccionada.value = foto;
+  dialogoFoto.value?.showModal();
 };
 
-const fotoAnterior = (galeriaId, total) => {
-  const actual = indiceActual.value[galeriaId] || 0;
-  indiceActual.value[galeriaId] = (actual - 1 + total) % total;
+const cerrarFoto = () => {
+  if (dialogoFoto.value?.open) dialogoFoto.value.close();
 };
 
-// Navegación para carrusel orden 2 (muestra 3 fotos a la vez)
-const fotoSiguienteOrden2 = (galeriaId, total) => {
-  const actual = indiceActual.value[galeriaId] || 0;
-  const maxIndice = Math.max(0, total - 3);
-  indiceActual.value[galeriaId] = Math.min(actual + 1, maxIndice);
+const navegarFoto = (direccion) => {
+  const indiceActual = fotosFiltradas.value.findIndex((foto) => foto.id === fotoSeleccionada.value?.id);
+  if (indiceActual < 0 || fotosFiltradas.value.length < 2) return;
+
+  const siguienteIndice = (indiceActual + direccion + fotosFiltradas.value.length) % fotosFiltradas.value.length;
+  fotoSeleccionada.value = fotosFiltradas.value[siguienteIndice];
 };
 
-const fotoAnteriorOrden2 = (galeriaId, total) => {
-  const actual = indiceActual.value[galeriaId] || 0;
-  indiceActual.value[galeriaId] = Math.max(actual - 1, 0);
+const manejarTeclasFoto = (evento) => {
+  if (evento.key === 'Escape') {
+    evento.preventDefault();
+    cerrarFoto();
+  } else if (evento.key === 'ArrowLeft') {
+    evento.preventDefault();
+    navegarFoto(-1);
+  } else if (evento.key === 'ArrowRight') {
+    evento.preventDefault();
+    navegarFoto(1);
+  }
 };
 
-// Determinar cuántas columnas mostrar en el carrusel según pantalla y total de fotos
-const obtenerColumnasCarrusel = (totalFotos) => {
-  if (typeof window === 'undefined') return Math.min(3, totalFotos);
-  const width = window.innerWidth;
-  let columnasSegunPantalla;
-  
-  if (width < 768) columnasSegunPantalla = 2; // mobile: máximo 2 fotos
-  else if (width < 1024) columnasSegunPantalla = 3; // tablet: máximo 3 fotos
-  else columnasSegunPantalla = 4; // desktop: máximo 4 fotos
-  
-  // Retornar el MÍNIMO entre lo que cabe en pantalla y lo que realmente existe
-  return Math.min(columnasSegunPantalla, totalFotos);
-};
-
-onMounted(() => {
-  cargarGalerias();
-});
+onMounted(cargarGalerias);
 </script>
-
-<style scoped>
-.fotos-page {
-  --ft-bg: #0b1112;
-  --ft-primary: #2ccfbf;
-  --ft-accent: #d8b255;
-  --ft-text: #f7fffd;
-}
-
-.ft-fade {
-  animation: ft-rise 0.8s ease-out both;
-}
-
-@keyframes ft-rise {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ft-fade {
-    animation: none;
-  }
-}
-</style>

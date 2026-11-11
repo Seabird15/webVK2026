@@ -1326,6 +1326,7 @@ import { escucharInscripcionesEntrenamiento, cambiarEstadoInscripcion, inscribir
 import { fetchJugadorasRegistradasPorEquipo } from '../firebase/jugadorasAuth';
 import { sendPushNotification } from '../firebase/notificaciones';
 import { jugadoraExcluidaDeAsistencia, particionarInscripcionesPorAsistencia } from '../utils/disponibilidadEntrenamientos';
+import { obtenerDatosTemporadaCompetencia } from '../utils/temporadasCompetencias';
 
 const mostrarFormulario = ref(false);
 const mostrarConfirmacionGuardar = ref(false);
@@ -2010,6 +2011,12 @@ const guardarEntrenamiento = async () => {
     // Convertir la fecha a formato correcto evitando problemas de zona horaria
     // Agregar 'T12:00:00' para asegurar que se guarde el día correcto sin importar la zona horaria
     const fechaCorrecta = formulario.value.fecha + 'T12:00:00';
+    const tiposCompetencia = ['partido', 'amistoso', 'liga', 'competencia', 'competición'];
+    const datosTemporada = tiposCompetencia.includes(
+      (formulario.value.tipo || '').toString().trim().toLowerCase()
+    )
+      ? obtenerDatosTemporadaCompetencia(fechaCorrecta)
+      : {};
     
     if (entrenamientoEditando.value) {
       // Actualizar
@@ -2020,6 +2027,7 @@ const guardarEntrenamiento = async () => {
         enviarCorreoJugadoras: formulario.value.enviarCorreoJugadoras === true,
         rival: formulario.value.rival?.trim() || '',
         fecha: fechaCorrecta,
+        ...datosTemporada,
         hora: formulario.value.hora,
         horaFin: formulario.value.horaFin || '',
         lugar: formulario.value.lugar,
@@ -2051,6 +2059,7 @@ const guardarEntrenamiento = async () => {
         enviarCorreoJugadoras: formulario.value.enviarCorreoJugadoras === true,
         rival: formulario.value.rival?.trim() || '',
         fecha: fechaCorrecta,
+        ...datosTemporada,
         hora: formulario.value.hora,
         horaFin: formulario.value.horaFin || '',
         lugar: formulario.value.lugar,

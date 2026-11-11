@@ -5,7 +5,9 @@
     <div class="relative z-10 mx-auto max-w-7xl">
       <header class="mb-10 grid gap-8 lg:grid-cols-[1.35fr_0.65fr] lg:items-end">
         <div>
-          <p class="mb-4 text-xs font-black uppercase tracking-[0.3em] text-primary">CD Vikingas · temporada 2026</p>
+          <p class="mb-4 text-xs font-black uppercase tracking-[0.3em] text-primary">
+            CD Vikingas · {{ temporadaElegida === 2027 ? 'pretemporada' : 'temporada' }} {{ temporadaElegida }}
+          </p>
           <h1 class="max-w-4xl text-5xl font-bold leading-[0.9] sm:text-7xl lg:text-8xl" style="font-family: 'Gobold High', sans-serif;">
             EL CAMINO<br /><span class="text-primary">SE JUEGA</span>
           </h1>
@@ -33,18 +35,43 @@
       </header>
 
       <div class="mb-8 flex flex-col gap-4 border-y border-white/10 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex items-center gap-2 text-sm text-white/55">
-          <span class="h-2.5 w-2.5 rounded-full bg-primary shadow-[0_0_16px_rgba(0,168,150,0.8)]"></span>
-          Actualizado en tiempo real desde la agenda Vikingas
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <label for="temporada-competencias" class="sr-only">Seleccionar temporada</label>
+          <select
+            id="temporada-competencias"
+            v-model="temporadaSeleccionada"
+            class="min-h-11 rounded-full border border-white/15 bg-[#10201d] px-4 text-sm font-bold text-white outline-none focus:border-primary focus:ring-2 focus:ring-primary/40"
+          >
+            <option value="firebase:2026">2026 · Temporada</option>
+            <option value="firebase:2027">2027 · Pretemporada</option>
+            <option v-for="temporada in temporadasArchivadas" :key="temporada" :value="`archivo:${temporada}`">
+              {{ temporada }} · Histórico local
+            </option>
+          </select>
+     
         </div>
-        <div class="flex gap-2" role="group" aria-label="Filtrar partidos">
-          <button v-for="filtro in filtros" :key="filtro.id" type="button" class="rounded-full border px-4 py-2 text-xs font-black uppercase tracking-[0.14em] transition" :class="filtroActivo === filtro.id ? 'border-primary bg-primary text-black' : 'border-white/15 bg-white/5 text-white/65 hover:border-primary/60 hover:text-white'" @click="filtroActivo = filtro.id">
-            {{ filtro.label }}
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-if="puedeExportarTemporada"
+            type="button"
+            class="min-h-11 rounded-full border border-primary/50 px-4 text-xs font-black uppercase text-primary transition-colors hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            :disabled="totalPartidos === 0"
+            @click="exportarTemporada"
+          >
+            Descargar respaldo JSON
           </button>
+          <div class="flex gap-2" role="group" aria-label="Filtrar partidos">
+            <button v-for="filtro in filtros" :key="filtro.id" type="button" class="min-h-11 rounded-full border px-4 text-xs font-black uppercase tracking-[0.14em] transition-colors" :class="filtroActivo === filtro.id ? 'border-primary bg-primary text-black' : 'border-white/15 bg-white/5 text-white/65 hover:border-primary/60 hover:text-white'" @click="filtroActivo = filtro.id">
+              {{ filtro.label }}
+            </button>
+          </div>
         </div>
       </div>
+      <p v-if="puedeExportarTemporada" class="-mt-5 mb-8 text-xs leading-relaxed text-white/45">
+        Guarda el JSON descargado en <code class="text-white/70">src/data/competencias/{{ temporadaElegida }}.json</code> y vuelve a publicar el sitio para fijar el histórico.
+      </p>
 
-      <div v-if="cargando" class="grid gap-5 md:grid-cols-2">
+      <div v-if="cargando && !esArchivoLocal" class="grid gap-5 md:grid-cols-2">
         <div v-for="n in 2" :key="n" class="h-96 animate-pulse rounded-4xl border border-white/10 bg-white/5"></div>
       </div>
 
@@ -142,12 +169,20 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { escucharTodosEntrenamientos } from '../firebase/entrenamientos';
+import { competenciasHistoricas } from '../data/competencias';
+import { userRole } from '../firebase/auth';
+import { obtenerTemporadaCompetencia } from '../utils/temporadasCompetencias';
 
 const partidos = ref([]);
 const cargando = ref(true);
 const error = ref(false);
 const filtroActivo = ref('todos');
 const serieActivaMobile = ref('serieB');
+const temporadasArchivadas = Object.keys(competenciasHistoricas)
+  .map(Number)
+  .filter((temporada) => competenciasHistoricas[temporada]?.partidos?.length > 0)
+  .sort((a, b) => b - a);
+const temporadaSeleccionada = ref('firebase:2027');
 let unsubscribe = null;
 
 const filtros = [
@@ -168,16 +203,22 @@ const obtenerEquipo = (item) => (item?.equipo || '').toString().trim().toLowerCa
 const obtenerMarcador = (item, lado) => lado === 'local'
   ? (item?.resultadoLocal ?? item?.golesLocal)
   : (item?.resultadoVisita ?? item?.golesVisita);
-const tieneValorMarcador = (valor) => valor !== null && valor !== undefined && valor.toString().trim() !== '';
+const temporadaElegida = computed(() => Number(temporadaSeleccionada.value.split(':')[1]));
+const esArchivoLocal = computed(() => temporadaSeleccionada.value.startsWith('archivo:'));
+const puedeExportarTemporada = computed(() => !esArchivoLocal.value && userRole.value === 'admin');
 const esPartidoVisible = (item) => {
-  const rival = (item?.rival || '').toString().trim();
-  return esPartido(item)
-    && rival.length > 0
-    && tieneValorMarcador(obtenerMarcador(item, 'local'))
-    && tieneValorMarcador(obtenerMarcador(item, 'visita'));
+  return esPartido(item);
 };
 
-const partidosFiltrados = computed(() => partidos.value
+const partidosTemporada = computed(() => {
+  if (esArchivoLocal.value) {
+    return competenciasHistoricas[temporadaElegida.value]?.partidos || [];
+  }
+
+  return partidos.value.filter((item) => obtenerTemporadaCompetencia(item) === temporadaElegida.value);
+});
+
+const partidosFiltrados = computed(() => partidosTemporada.value
   .filter(esPartidoVisible)
   .filter((item) => filtroActivo.value === 'todos' || (filtroActivo.value === 'jugados' ? esFinalizado(item) : !esFinalizado(item)))
   .sort((a, b) => {
@@ -201,12 +242,18 @@ const series = computed(() => [
   }
 ]);
 
-const todosLosPartidos = computed(() => partidos.value.filter(esPartidoVisible));
+const todosLosPartidos = computed(() => partidosTemporada.value.filter(esPartidoVisible));
 const totalPartidos = computed(() => todosLosPartidos.value.length);
 const partidosJugados = computed(() => todosLosPartidos.value.filter(esFinalizado).length);
 const proximoPartido = computed(() => todosLosPartidos.value.filter((item) => !esFinalizado(item)).sort((a, b) => (obtenerFecha(a.fecha)?.getTime() || 0) - (obtenerFecha(b.fecha)?.getTime() || 0))[0]);
 
-const tieneResultado = (partido) => tieneValorMarcador(obtenerMarcador(partido, 'local')) && tieneValorMarcador(obtenerMarcador(partido, 'visita'));
+const tieneResultado = (partido) => {
+  const local = obtenerMarcador(partido, 'local');
+  const visita = obtenerMarcador(partido, 'visita');
+  if (local === null || local === undefined || visita === null || visita === undefined) return false;
+  if (esFinalizado(partido) || partido?.estado === 'EN_CURSO') return true;
+  return Number(local) > 0 || Number(visita) > 0;
+};
 const marcador = (partido, lado) => {
   const valor = obtenerMarcador(partido, lado);
   return valor === '' || valor === null || valor === undefined ? '-' : valor;
@@ -219,6 +266,34 @@ const formatearFecha = (valor) => {
 const etiquetaEstado = (partido) => esFinalizado(partido) ? 'Finalizado' : partido?.estado === 'EN_CURSO' ? 'En curso' : 'Agendado';
 const claseEstado = (partido) => esFinalizado(partido) ? 'bg-primary/15 text-primary' : partido?.estado === 'EN_CURSO' ? 'bg-secondary/15 text-secondary' : 'bg-white/10 text-white/60';
 const etiquetaTipo = (tipo) => (tipo || 'partido').toString().toLowerCase() === 'partido' ? 'Liga Dobleve' : (tipo || 'competencia');
+
+const exportarTemporada = () => {
+  const archivo = {
+    temporada: temporadaElegida.value,
+    partidos: todosLosPartidos.value.map((partido) => ({
+      id: partido.id,
+      fecha: obtenerFecha(partido.fecha)?.toISOString() || null,
+      tipo: partido.tipo || 'partido',
+      estado: partido.estado || '',
+      fasePartido: partido.fasePartido || '',
+      equipo: partido.equipo || '',
+      rival: partido.rival || '',
+      resultadoLocal: obtenerMarcador(partido, 'local'),
+      resultadoVisita: obtenerMarcador(partido, 'visita'),
+      horario: partido.horario || partido.hora || '',
+      lugar: partido.lugar || '',
+      nombre: partido.nombre || '',
+      esConvocatoria: Boolean(partido.esConvocatoria)
+    }))
+  };
+  const contenido = new Blob([JSON.stringify(archivo, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(contenido);
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = `${temporadaElegida.value}.json`;
+  enlace.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
 
 onMounted(() => {
   unsubscribe = escucharTodosEntrenamientos((datos) => {

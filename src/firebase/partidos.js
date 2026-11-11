@@ -19,6 +19,7 @@ import {
 import { db } from './config';
 import { ref } from 'vue';
 import { actualizarContadorEstadistica } from './estadisticas';
+import { obtenerDatosTemporadaCompetencia } from '../utils/temporadasCompetencias';
 
 export const partidos = ref([]);
 export const isLoading = ref(false);
@@ -55,6 +56,7 @@ export const crearPartido = async (datosPartido) => {
       hora,
       equipo,
       tipo,
+      ...obtenerDatosTemporadaCompetencia(fecha),
       rival: rival || 'Por confirmar',
       lugar: lugar || 'Por confirmar',
       golesLocal,
