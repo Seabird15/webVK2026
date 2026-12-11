@@ -42,29 +42,41 @@
           </div>
         </div>
 
-        <div v-if="cumpleaniosHoy.length > 0" class="rounded-xl border border-pink-300/50 bg-linear-to-r from-pink-500 to-purple-500 p-3 text-white shadow-md">
+        <div
+          v-if="cumpleaniosHoy.length > 0"
+          :class="hayAniversarioHoy ? 'border-amber-300/60 bg-slate-950' : 'border-pink-300/50 bg-linear-to-r from-pink-500 to-purple-500'"
+          class="rounded-xl border p-3 text-white shadow-md"
+        >
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="text-[10px] font-black uppercase tracking-wide">¡HOY!</p>
-              <p class="mt-1 text-sm font-black">Cumpleaños</p>
+              <p class="mt-1 text-sm font-black">{{ hayAniversarioHoy ? 'Celebraciones' : 'Cumpleaños' }}</p>
               <div class="mt-2 space-y-1">
-                <p v-for="cumple in cumpleaniosHoy" :key="cumple.nombre" class="text-sm font-semibold text-white/95">{{ cumple.nombre }}</p>
+                <p v-for="cumple in cumpleaniosHoy" :key="`${cumple.nombre}-${cumple.esAniversario}`" class="text-sm font-semibold text-white/95">
+                  {{ cumple.esAniversario ? 'Aniversario del club' : cumple.nombre }}
+                </p>
               </div>
             </div>
             <CakeIcon class="size-6 shrink-0" />
           </div>
         </div>
 
-        <div v-if="cumpleaniosHoy.length === 0 && proximoCumpleanios.length > 0" class="rounded-xl border border-purple-300/50 bg-linear-to-r from-purple-500 to-pink-500 p-3 text-white shadow-md sm:col-span-2">
+        <div
+          v-if="proximoCumpleanios.length > 0"
+          :class="hayAniversarioProximo ? 'border-amber-300/60 bg-slate-950' : 'border-purple-300/50 bg-linear-to-r from-purple-500 to-pink-500'"
+          class="rounded-xl border p-3 text-white shadow-md sm:col-span-2"
+        >
           <div class="flex items-center justify-between gap-3">
             <div>
               <p class="text-[10px] font-black uppercase tracking-wide">Próximo</p>
-              <p class="mt-1 text-sm font-black">Cumpleaños</p>
+              <p class="mt-1 text-sm font-black">{{ hayAniversarioProximo ? 'Celebración del club' : 'Cumpleaños' }}</p>
             </div>
             <CakeIcon class="size-6" />
           </div>
           <div class="mt-2 border-t border-white/30 pt-2 text-xs">
-            <p class="font-bold">{{ proximoCumpleanios[0]?.nombre }}</p>
+            <p v-for="celebracion in proximoCumpleanios" :key="`${celebracion.nombre}-${celebracion.esAniversario}`" class="font-bold">
+              {{ celebracion.esAniversario ? 'Aniversario del club' : celebracion.nombre }}
+            </p>
             <p class="mt-1 text-white/90">{{ proximoCumpleanios[0]?.diasRestantes === 1 ? 'Mañana' : `En ${proximoCumpleanios[0]?.diasRestantes} días` }}</p>
           </div>
         </div>
@@ -128,4 +140,7 @@ const claseEstadoSalud = computed(() => ({
   recuperacion: 'text-yellow-700',
   no_disponible: 'text-gray-700'
 }[props.jugadora?.estadoSalud] || 'text-green-700'));
+
+const hayAniversarioHoy = computed(() => props.cumpleaniosHoy.some((celebracion) => celebracion.esAniversario));
+const hayAniversarioProximo = computed(() => props.proximoCumpleanios.some((celebracion) => celebracion.esAniversario));
 </script>

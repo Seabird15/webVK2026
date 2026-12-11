@@ -67,6 +67,63 @@
         />
       </div>
 
+      <section
+        v-if="cargandoEventosClub || errorEventosClub || eventosClubVisibles.length > 0"
+        class="mt-4 sm:mt-6"
+        aria-labelledby="eventos-club-jugadora"
+      >
+        <div class="mb-3 flex items-end justify-between gap-3">
+          <div>
+            <p class="text-xs font-black uppercase tracking-[0.18em] text-amber-300">Agenda Vikingas</p>
+            <h2 id="eventos-club-jugadora" class="mt-1 text-xl font-black text-white sm:text-2xl">Eventos del club</h2>
+          </div>
+        </div>
+
+        <p v-if="cargandoEventosClub" class="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/70" role="status">
+          Cargando eventos del club...
+        </p>
+        <div v-else-if="errorEventosClub" class="rounded-xl border border-red-300/40 bg-red-950/50 p-4 text-sm text-red-100" role="alert">
+          <p>No se pudieron cargar los eventos: {{ errorEventosClub }}</p>
+          <button
+            type="button"
+            class="mt-2 min-h-11 font-bold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+            @click="cargarEventosClub"
+          >
+            Reintentar
+          </button>
+        </div>
+        <div v-else class="grid gap-3 sm:grid-cols-2">
+          <article
+            v-for="evento in eventosClubVisibles"
+            :key="evento.id"
+            :class="evento.tipo === 'aniversario'
+              ? 'border-amber-400 bg-amber-50'
+              : 'border-gray-200 bg-white'"
+            class="rounded-2xl border-2 p-4 shadow-lg sm:p-5"
+          >
+            <div class="flex items-start gap-3">
+              <div
+                :class="evento.tipo === 'aniversario' ? 'bg-amber-200 text-amber-950' : 'bg-slate-100 text-slate-700'"
+                class="flex size-11 shrink-0 items-center justify-center rounded-xl"
+              >
+                <component :is="evento.tipo === 'aniversario' ? CakeIcon : SparklesIcon" class="size-6" aria-hidden="true" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <span v-if="evento.tipo === 'aniversario'" class="mb-1 inline-flex rounded-full bg-amber-200 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-amber-950">
+                  Aniversario del club
+                </span>
+                <p class="text-xs font-bold uppercase tracking-wide text-gray-500">{{ evento.tipo === 'aniversario' ? 'Celebración' : 'Evento del club' }}</p>
+                <h3 class="mt-1 text-lg font-black leading-tight text-gray-950">{{ evento.titulo }}</h3>
+                <p class="mt-2 text-sm font-semibold text-gray-700">{{ formatearFecha(evento.fechaObjetivo) }}</p>
+                <p v-if="evento.hora" class="mt-1 text-sm text-gray-600">A las {{ evento.hora }}</p>
+                <p v-if="evento.lugar" class="mt-2 text-sm text-gray-700">{{ evento.lugar }}</p>
+                <p v-if="evento.descripcion" class="mt-3 text-sm leading-relaxed text-gray-700">{{ evento.descripcion }}</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
       <!-- Loading -->
       <div v-if="isLoading || primeraCarga" class="flex flex-col items-center justify-center py-20">
         <div class="relative">
@@ -78,7 +135,7 @@
       </div>
 
       <!-- Sin entrenamientos -->
-      <div v-else-if="entrenamientosFiltered.length === 0" class="bg-white rounded-lg shadow p-12 text-center">
+      <div v-else-if="entrenamientosFiltered.length === 0 && eventosClubVisibles.length === 0 && !errorEventosClub" class="bg-white rounded-lg shadow p-12 text-center">
         <p class="text-gray-500 text-lg">No hay eventos disponibles en este momento</p>
       </div>
 
@@ -1358,6 +1415,7 @@ import { enviarSugerenciaClub as enviarSugerenciaClubFirebase, escucharMuroMensa
 import { collection, getDocs, doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { obtenerEventosEspeciales } from '../firebase/eventosEspeciales';
+import { obtenerEventosClub, obtenerProximaFechaEventoClub } from '../firebase/eventosClub';
 import { obtenerTotalesEstadisticasJugadora } from '../firebase/estadisticas';
 import InfoUltimaActualizacion from '../components/InfoUltimaActualizacion.vue';
 import CuestionarioBienestar from '../components/CuestionarioBienestar.vue';
@@ -1447,6 +1505,9 @@ const entrenamientoParaBaja = ref(null);
 const tabActivo = ref('confirmadas'); // Para el modal de detalles
 const cumpleaniosHoy = ref([]); // Cumpleaños de hoy
 const proximoCumpleanios = ref([]); // Próximos cumpleaños (mismo día)
+const eventosClub = ref([]);
+const cargandoEventosClub = ref(true);
+const errorEventosClub = ref('');
 const cargandoInscripciones = ref({}); // Estado de carga por entrenamiento
 const primeraCarga = ref(true); // Para mostrar loader en primera carga
 const mvpVoteLoading = ref(false);
@@ -1459,6 +1520,28 @@ const jugadorasDisponiblesMvpSeleccionado = ref([]);
 const jugadorasRegistradasPorId = ref(new Map());
 const equiposDisponibles = computed(() => obtenerEquiposDisponibles());
 const mostrarSelectorEquipos = computed(() => equiposDisponibles.value.length > 1);
+const equiposParaEventosClub = computed(() => equipoSeleccionado.value === 'ambos'
+  ? equiposDisponibles.value
+  : [equipoSeleccionado.value].filter(Boolean));
+const eventosClubVisibles = computed(() => {
+  const inicioDeHoy = new Date();
+  inicioDeHoy.setHours(0, 0, 0, 0);
+
+  return eventosClub.value
+    .filter((evento) => Array.isArray(evento.equipos)
+      && evento.equipos.some((equipo) => equiposParaEventosClub.value.includes(equipo)))
+    .map((evento) => {
+      const fechaObjetivo = obtenerProximaFechaEventoClub(evento);
+      if (evento.hora) {
+        const [horas, minutos] = evento.hora.split(':').map(Number);
+        fechaObjetivo.setHours(horas || 0, minutos || 0, 0, 0);
+      }
+
+      return { ...evento, fechaObjetivo };
+    })
+    .filter((evento) => evento.fechaObjetivo >= inicioDeHoy)
+    .sort((a, b) => a.fechaObjetivo - b.fechaObjetivo);
+});
 const jugadoraRestringidaPorEstado = computed(() => !esAdmin.value && jugadoraExcluidaDeAsistencia(jugadoraData.value));
 const mensajeBloqueoPorEstado = computed(() => {
   const estado = formatearEstadoSalud(jugadoraData.value?.estadoSalud);
@@ -2147,6 +2230,7 @@ const fechaPasada = (entrenamiento) => {
 const cambiarEquipo = (equipo) => {
   primeraCarga.value = true; // Mostrar loader al cambiar equipo
   equipoSeleccionado.value = equipo;
+  cargarProximoCumpleanios();
   if (jugadoraAuthUser.value?.uid) {
     actualizarCategoriaSeleccionadaJugadora(jugadoraAuthUser.value.uid, equipo);
   }
@@ -2542,6 +2626,20 @@ const cargarEstadisticasJugadora = async () => {
   }
 };
 
+const cargarEventosClub = async () => {
+  cargandoEventosClub.value = true;
+  errorEventosClub.value = '';
+  try {
+    eventosClub.value = await obtenerEventosClub();
+  } catch (error) {
+    console.error('Error cargando eventos del club:', error);
+    errorEventosClub.value = error.message || 'Error desconocido';
+    eventosClub.value = [];
+  } finally {
+    cargandoEventosClub.value = false;
+  }
+};
+
 const cargarProximoCumpleanios = async () => {
   try {
     const snapshot = await getDocs(collection(db, 'jugadoraRegistro'));
@@ -2552,81 +2650,114 @@ const cargarProximoCumpleanios = async () => {
 
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
-    const diaHoy = hoy.getDate();
-    const mesHoy = hoy.getMonth() + 1;
     const anioActual = hoy.getFullYear();
 
-    // Filtrar jugadoras que tengan fecha de nacimiento
     const jugadorasConCumple = todasJugadoras
       .filter(jugadora => jugadora.fechaNacimiento)
       .map(jugadora => {
         const [anioNacimiento, mes, dia] = jugadora.fechaNacimiento.split('-').map(Number);
-        
-        // Crear fecha del cumpleaños en el año actual
         let fechaCumple = new Date(anioActual, mes - 1, dia);
         fechaCumple.setHours(0, 0, 0, 0);
-        
-        // Si ya pasó este año, usar el próximo año
+
         if (fechaCumple < hoy) {
           fechaCumple = new Date(anioActual + 1, mes - 1, dia);
         }
-        
-        // Calcular edad
+
         const edad = fechaCumple.getFullYear() - anioNacimiento;
-        
         return {
           nombre: `${jugadora.nombre} ${jugadora.apellido}`,
           fechaCumple: fechaCumple,
-          dia: dia,
-          mes: mes,
           edad: edad,
           anioNacimiento: anioNacimiento
         };
-      });
+      })
+      .filter(jugadora => !Number.isNaN(jugadora.fechaCumple.getTime()));
 
-    // Separar cumpleaños de hoy
-    const hoyList = jugadorasConCumple.filter(j => j.dia === diaHoy && j.mes === mesHoy);
-    
-    if (hoyList.length > 0) {
-      // Si hay cumpleaños hoy, mostrar solo esos
-      cumpleaniosHoy.value = hoyList.map(j => ({
-        nombre: j.nombre,
-        edad: j.edad,
-        fechaFormateada: j.fechaCumple.toLocaleDateString('es-ES', {
+    const aniversarios = eventosClubVisibles.value
+      .filter(evento => evento.tipo === 'aniversario')
+      .map(evento => ({
+        nombre: evento.titulo,
+        fecha: evento.fechaObjetivo,
+        esAniversario: true
+      }));
+
+    const esMismoDia = (fechaA, fechaB) => fechaA.getFullYear() === fechaB.getFullYear()
+      && fechaA.getMonth() === fechaB.getMonth()
+      && fechaA.getDate() === fechaB.getDate();
+    const diasDesdeHoy = (fecha) => {
+      const fechaUtc = Date.UTC(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
+      const hoyUtc = Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+      return Math.round((fechaUtc - hoyUtc) / 86400000);
+    };
+
+    const cumpleaniosHoyLista = jugadorasConCumple.filter(jugadora => esMismoDia(jugadora.fechaCumple, hoy));
+    const aniversariosHoy = aniversarios.filter(evento => esMismoDia(evento.fecha, hoy));
+    cumpleaniosHoy.value = [
+      ...cumpleaniosHoyLista.map(jugadora => ({
+        nombre: jugadora.nombre,
+        edad: jugadora.edad,
+        esAniversario: false,
+        fechaFormateada: jugadora.fechaCumple.toLocaleDateString('es-ES', {
           day: 'numeric',
           month: 'long'
         }),
         diasRestantes: 0
-      }));
-      proximoCumpleanios.value = [];
-    } else {
-      // Si no hay cumpleaños hoy, buscar los próximos
-      cumpleaniosHoy.value = [];
-      
-      // Ordenar por fecha más próxima
-      jugadorasConCumple.sort((a, b) => a.fechaCumple - b.fechaCumple);
+      })),
+      ...aniversariosHoy.map(evento => ({
+        nombre: 'Aniversario del club',
+        esAniversario: true,
+        fechaFormateada: evento.fecha.toLocaleDateString('es-ES', {
+          day: 'numeric',
+          month: 'long'
+        }),
+        diasRestantes: 0
+      }))
+    ];
 
-      if (jugadorasConCumple.length > 0) {
-        const primeraCumple = jugadorasConCumple[0].fechaCumple;
-        const diasRestantes = Math.ceil((primeraCumple - hoy) / (1000 * 60 * 60 * 24));
-        
-        // Obtener todos los cumpleaños del mismo día
-        const cumplesMismoDia = jugadorasConCumple.filter(j => 
-          j.fechaCumple.getTime() === primeraCumple.getTime()
-        );
-        
-        proximoCumpleanios.value = cumplesMismoDia.map(j => ({
-          nombre: j.nombre,
-          edad: j.edad,
-          fecha: j.fechaCumple,
-          diasRestantes: diasRestantes,
-          fechaFormateada: j.fechaCumple.toLocaleDateString('es-ES', {
-            day: 'numeric',
-            month: 'long'
-          })
-        }));
-      }
+    const cumpleaniosFuturos = jugadorasConCumple.filter(jugadora => jugadora.fechaCumple > hoy);
+    const proximaFechaCumpleanios = cumpleaniosFuturos
+      .map(jugadora => jugadora.fechaCumple)
+      .sort((a, b) => a - b)[0];
+    const proximaFechaAniversario = aniversarios
+      .map(evento => evento.fecha)
+      .filter(fecha => fecha > hoy)
+      .sort((a, b) => a - b)[0];
+    const fechasProximas = [proximaFechaCumpleanios, proximaFechaAniversario].filter(Boolean);
+
+    if (fechasProximas.length === 0) {
+      proximoCumpleanios.value = [];
+      return;
     }
+
+    const fechaProxima = fechasProximas.sort((a, b) => a - b)[0];
+    const diasRestantes = diasDesdeHoy(fechaProxima);
+    const cumpleaniosMismoDia = cumpleaniosFuturos
+      .filter(jugadora => esMismoDia(jugadora.fechaCumple, fechaProxima))
+      .map(jugadora => ({
+        nombre: jugadora.nombre,
+        edad: jugadora.edad,
+        fecha: jugadora.fechaCumple,
+        esAniversario: false,
+        diasRestantes,
+        fechaFormateada: jugadora.fechaCumple.toLocaleDateString('es-ES', {
+          day: 'numeric',
+          month: 'long'
+        })
+      }));
+    const aniversariosMismoDia = aniversarios
+      .filter(evento => esMismoDia(evento.fecha, fechaProxima))
+      .map(evento => ({
+        nombre: 'Aniversario del club',
+        fecha: evento.fecha,
+        esAniversario: true,
+        diasRestantes,
+        fechaFormateada: evento.fecha.toLocaleDateString('es-ES', {
+          day: 'numeric',
+          month: 'long'
+        })
+      }));
+
+    proximoCumpleanios.value = [...cumpleaniosMismoDia, ...aniversariosMismoDia];
   } catch (err) {
     console.error('Error cargando cumpleaños:', err);
   }
@@ -2723,11 +2854,12 @@ const alternarLikeMensajeClub = async (item) => {
   }
 };
 
-onMounted(() => {
+onMounted(async () => {
   cargarJugadorasRegistradasMapa();
   cargarEntrenamientos();
   cargarBannerMensualidad();
-  cargarProximoCumpleanios(); // Cargar el próximo cumpleaños
+  await cargarEventosClub();
+  await cargarProximoCumpleanios();
   cargarEstadisticasJugadora();
 
   unsubMuroMensajesClub = escucharMuroMensajesClub((datos) => {
@@ -2824,6 +2956,7 @@ watch(
     if (huboCambio) {
       primeraCarga.value = true;
       cargarEntrenamientos();
+      cargarProximoCumpleanios();
     }
   },
   { immediate: true }
