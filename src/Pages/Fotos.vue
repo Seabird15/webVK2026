@@ -34,6 +34,8 @@
       </div>
     </section>
 
+    <CuentaRegresivaAniversario />
+
     <section id="galeria" class="mx-auto max-w-7xl px-5 pb-20 pt-10 sm:px-8 sm:pb-28 lg:px-12">
       <div class="mb-10 flex flex-wrap items-end justify-between gap-5 border-b border-white/15 pb-6">
         <div>
@@ -177,6 +179,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { obtenerGalerias } from '../firebase/galerias';
+import CuentaRegresivaAniversario from '../components/CuentaRegresivaAniversario.vue';
 
 const categorias = [
   { id: 'todas', nombre: 'Todas' },

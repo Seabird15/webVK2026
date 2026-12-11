@@ -1,6 +1,8 @@
 <template>
     <HeroHome :hero-data="heroData" />
 
+    <CuentaRegresivaAniversario />
+
 
 
     <section class="relative overflow-hidden bg-[#071112] px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -123,6 +125,7 @@ import { HeartIcon } from '@heroicons/vue/24/outline';
 import { CalendarDaysIcon } from '@heroicons/vue/24/outline';
 import { HeartIcon as HeartIconSolid } from '@heroicons/vue/24/solid';
 import Eventos from '../components/Eventos.vue';
+import CuentaRegresivaAniversario from '../components/CuentaRegresivaAniversario.vue';
 import HeroHome from '../components/HeroHome.vue';
 import UltimosResultados from '../components/UltimosResultados.vue';
 import { trackCTAClick, trackSocialInteraction } from '../composables/useAnalytics';

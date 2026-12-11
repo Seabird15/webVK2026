@@ -31,6 +31,10 @@
         </button>
       </div>
 
+      <p v-if="errorCarga" class="mb-6 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" role="alert">
+        {{ errorCarga }}
+      </p>
+
       <!-- Calendario -->
       <div class="grid grid-cols-7 gap-1 md:gap-3 mb-8 md:mb-12">
         <!-- Encabezados de días -->
@@ -67,12 +71,12 @@
                 :key="evento.id"
                 :class="[
                   'text-xs px-1 md:px-2 py-0.5 md:py-1 rounded font-semibold truncate cursor-pointer hover:opacity-80 border flex items-center gap-0.5 md:gap-1',
-                  obtenerColorEvento(evento.equipo, evento.esCumplea\u00f1os)
+                  obtenerColorEvento(evento)
                 ]"
                 @click="seleccionarEvento(evento)"
                 :title="evento.titulo"
               >
-                <component :is="obtenerIconoTipo(evento.tipo)" class="w-3 h-3 shrink-0" />
+                <component :is="obtenerIconoTipo(evento.tipo)" :class="evento.esAniversario ? 'text-amber-950' : ''" class="w-3 h-3 shrink-0" />
                 <span class="hidden md:inline truncate">{{ evento.titulo }}</span>
                 <span class="md:hidden truncate">{{ evento.titulo.substring(0, 6) }}...</span>
               </div>
@@ -87,10 +91,14 @@
 
       <!-- Panel de evento seleccionado (Mejorado para mobile) -->
       <div v-if="eventoSeleccionado" class="fixed md:relative inset-0 md:inset-auto bg-black/50 md:bg-transparent z-50 md:z-auto flex items-end md:items-start rounded-none md:rounded-lg">
-        <div class="bg-white rounded-t-2xl md:rounded-lg p-4 md:p-6 border-l-4 border-primary w-full md:max-w-2xl mx-0 md:mx-auto max-h-[85vh] overflow-y-auto">
+        <div :class="eventoSeleccionado.esAniversario ? 'border-amber-500' : 'border-primary'" class="bg-white rounded-t-2xl md:rounded-lg p-4 md:p-6 border-l-4 w-full md:max-w-2xl mx-0 md:mx-auto max-h-[85vh] overflow-y-auto">
           <div class="flex justify-between items-start mb-4">
             <div class="flex-1 min-w-0">
               <h3 class="text-xl md:text-2xl font-bold text-gray-900 wrap-break-word">{{ eventoSeleccionado.titulo }}</h3>
+              <span v-if="eventoSeleccionado.esAniversario" class="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-sm font-black text-amber-950">
+                <CakeIcon class="w-4 h-4" aria-hidden="true" />
+                Aniversario del club
+              </span>
               <!-- Indicador de convocatoria -->
               <span v-if="eventoSeleccionado.esConvocatoria" class="inline-flex items-center gap-1 mt-2 text-xs bg-purple-100 text-purple-800 px-2 py-1 rounded font-semibold">
                 <ClipboardDocumentListIcon class="w-4 h-4" />
@@ -112,7 +120,7 @@
                 {{ formatearFecha(eventoSeleccionado.fecha) }}
               </p>
             </div>
-            <div v-if="!eventoSeleccionado.esCumplea\u00f1os">
+            <div v-if="!eventoSeleccionado.esCumplea\u00f1os && eventoSeleccionado.hora">
               <p class="text-xs md:text-sm font-medium text-gray-600">Hora</p>
               <p class="text-base md:text-lg text-gray-900">{{ eventoSeleccionado.hora }}</p>
             </div>
@@ -122,7 +130,7 @@
             </div>
             <div v-if="eventoSeleccionado.equipo && !eventoSeleccionado.esCumplea\u00f1os">
               <p class="text-xs md:text-sm font-medium text-gray-600">Equipo</p>
-              <p class="text-base md:text-lg text-gray-900 capitalize">{{ eventoSeleccionado.equipo }}</p>
+              <p class="text-base md:text-lg text-gray-900">{{ eventoSeleccionado.equipoNombre || eventoSeleccionado.equipo }}</p>
             </div>
           </div>
 
@@ -137,7 +145,7 @@
           </div>
 
           <!-- Botones de acción (solo para admins y no cumpleaños) -->
-          <div v-if="isAdmin() && !eventoSeleccionado.esCumplea\u00f1os" class="flex flex-col md:flex-row gap-2 md:gap-3 mt-6">
+          <div v-if="isAdmin() && !eventoSeleccionado.esCumplea\u00f1os && !eventoSeleccionado.esEventoClub" class="flex flex-col md:flex-row gap-2 md:gap-3 mt-6">
             <button
               @click="editarEvento(eventoSeleccionado)"
               class="flex-1 px-3 md:px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-bold text-sm md:text-base transition-colors cursor-pointer"
@@ -151,6 +159,9 @@
               Eliminar
             </button>
           </div>
+          <p v-if="isAdmin() && eventoSeleccionado.esEventoClub" class="mt-5 text-sm font-semibold text-gray-600">
+            Puedes editar este evento desde Administración → Eventos del club.
+          </p>
         </div>
       </div>
 
@@ -161,22 +172,23 @@
           <div
             v-for="evento in proximosEventos.slice(0, 6)"
             :key="evento.id"
-            class="bg-white rounded-lg shadow-md p-4 md:p-6 hover:shadow-lg transition-shadow cursor-pointer"
+            :class="evento.esAniversario ? 'border-2 border-amber-500 bg-amber-50 shadow-md' : 'border border-gray-200 bg-white shadow-md'"
+            class="rounded-lg p-4 md:p-6 hover:shadow-lg transition-shadow cursor-pointer"
             @click="seleccionarEvento(evento)"
           >
             <div class="flex items-start justify-between gap-2 mb-2">
               <h4 class="text-base md:text-lg font-bold text-gray-900 flex-1 min-w-0 wrap-break-word flex items-center gap-1.5">
-                <component :is="obtenerIconoTipo(evento.tipo)" class="w-5 h-5 shrink-0" />
+                <component :is="obtenerIconoTipo(evento.tipo)" :class="evento.esAniversario ? 'text-amber-900' : ''" class="w-5 h-5 shrink-0" />
                 <span class="truncate">{{ evento.titulo }}</span>
               </h4>
               <span
                 v-if="!evento.esCumpleaños"
                 :class="[
                   'text-xs px-2 py-1 rounded font-semibold border whitespace-nowrap shrink-0',
-                  obtenerColorEvento(evento.equipo, evento.esCumpleaños)
+                  obtenerColorEvento(evento)
                 ]"
               >
-                {{ evento.equipo || 'general' }}
+                {{ evento.equipoNombre || evento.equipo || 'general' }}
               </span>
               <span
                 v-else
@@ -185,6 +197,10 @@
                 Cumpleaños
               </span>
             </div>
+            <p v-if="evento.esAniversario" class="mb-2 inline-flex items-center gap-1 rounded-full bg-amber-200 px-2.5 py-1 text-xs font-black text-amber-950">
+              <CakeIcon class="w-4 h-4" aria-hidden="true" />
+              Aniversario del club
+            </p>
             <!-- Indicador de convocatoria -->
             <p v-if="evento.esConvocatoria" class="text-xs text-purple-600 font-semibold mb-2 flex items-center gap-1">
               <ClipboardDocumentListIcon class="w-4 h-4" />
@@ -192,7 +208,7 @@
             </p>
             <p v-if="!evento.esCumplea\u00f1os" class="text-xs md:text-sm text-gray-600 mb-2">
               <CalendarIcon class="w-4 h-4 inline mr-1" />
-              {{ formatearFecha(evento.fecha) }} <br class="md:hidden" /> a las {{ evento.hora }}
+              {{ formatearFecha(evento.fecha) }}<template v-if="evento.hora"> <br class="md:hidden" /> a las {{ evento.hora }}</template>
             </p>
             <p v-else class="text-xs md:text-sm text-gray-600 mb-2">
               <CakeIcon class="w-4 h-4 inline mr-1" />
@@ -210,12 +226,14 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { isAdmin } from '../firebase/auth';
 import { fetchEntrenamientosPorEquipo } from '../firebase/entrenamientos';
 import { useLoader } from '../composables/useLoader.js';
 import { db } from '../firebase/config';
 import { collection, getDocs } from 'firebase/firestore';
+import { jugadoraAuthUser, jugadoraData, obtenerEquiposJugadoraDesdeDatos } from '../firebase/jugadorasAuth';
+import { obtenerEventosClub, obtenerFechaEventoClubEnAnio } from '../firebase/eventosClub';
 import { 
   CalendarIcon, 
   MapPinIcon, 
@@ -234,6 +252,8 @@ const diaActual = ref(new Date().getDate());
 const eventosDelMes = ref([]);
 const cumpleaniosDelMes = ref([]);
 const eventoSeleccionado = ref(null);
+const errorCarga = ref('');
+const equiposClub = ['ascenso', 'escuela', 'serieC'];
 
 const meses = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -273,7 +293,7 @@ const obtenerEventosDia = (dia) => {
 
   const cumples = cumpleaniosDelMes.value.filter(cumple => cumple.diaMes === dia);
 
-  return [...cumples, ...eventos];
+  return [...cumples, ...eventos].sort((a, b) => Number(b.esAniversario) - Number(a.esAniversario));
 };
 
 // Próximos eventos (incluyendo cumpleaños)
@@ -304,12 +324,15 @@ const formatearFecha = (fecha) => {
 };
 
 // Obtener color del evento según el equipo o tipo
-const obtenerColorEvento = (equipo, esCumpleaños = false) => {
-  if (esCumpleaños) {
+const obtenerColorEvento = (evento) => {
+  if (evento.esCumpleaños) {
     return 'bg-pink-100 text-pink-800 border-pink-300';
   }
+  if (evento.esAniversario) {
+    return 'bg-amber-200 text-amber-950 border-amber-500';
+  }
   
-  switch (equipo) {
+  switch (evento.equipo) {
     case 'ascenso':
       return 'bg-red-100 text-red-800 border-red-300';
     case 'escuela':
@@ -325,6 +348,7 @@ const obtenerColorEvento = (equipo, esCumpleaños = false) => {
 const obtenerIconoTipo = (tipo) => {
   switch (tipo) {
     case 'cumpleaños':
+    case 'aniversario':
       return CakeIcon;
     case 'partido':
       return TrophyIcon;
@@ -395,6 +419,7 @@ const cargarCumpleanios = async () => {
 // Cargar eventos (entrenamientos)
 const cargarEventos = async () => {
   try {
+    errorCarga.value = '';
     show('Cargando eventos...');
     // Obtener entrenamientos de ambos equipos
     const entrenamientosAscenso = await fetchEntrenamientosPorEquipo('ascenso');
@@ -419,13 +444,57 @@ const cargarEventos = async () => {
         tipo: ent.tipo || 'entrenamiento'
       }));
 
-    // Cargar cumpleaños del mes
+    const todosEventosClub = await obtenerEventosClub();
+    const equiposJugadora = obtenerEquiposJugadoraDesdeDatos(jugadoraData.value);
+    const eventosClubDelMes = todosEventosClub
+      .filter(evento => esVisibleParaVisitante(evento, equiposJugadora))
+      .map(evento => {
+        const fecha = obtenerFechaEventoClubEnAnio(evento, anioActual.value);
+        const equipos = Array.isArray(evento.equipos) ? evento.equipos : [];
+        const equipo = equipos.length === equiposClub.length
+          ? 'todos'
+          : equipos.length === 1
+            ? equipos[0]
+            : 'ambos';
+        const equipoNombre = equipos.length === equiposClub.length
+          ? 'Todos los equipos'
+          : equipos.map(nombreEquipo).join(' · ');
+
+        return {
+          ...evento,
+          id: `club-${evento.id}`,
+          fecha,
+          tipo: evento.tipo || 'evento',
+          equipo,
+          equipoNombre,
+          esEventoClub: true,
+          esAniversario: evento.tipo === 'aniversario'
+        };
+      })
+      .filter(evento => evento.fecha.getMonth() === mesActual.value && evento.fecha.getFullYear() === anioActual.value);
+
+    eventosDelMes.value = [...eventosDelMes.value, ...eventosClubDelMes];
     await cargarCumpleanios();
   } catch (err) {
-    // // console.error('Error cargando eventos:', err);
+    errorCarga.value = `No se pudieron cargar los eventos del calendario: ${err.message}`;
   } finally {
     hide();
   }
+};
+
+const nombreEquipo = (equipo) => ({
+  ascenso: 'Ascenso',
+  escuela: 'Escuela',
+  serieC: 'Serie C'
+}[equipo] || equipo);
+
+const esVisibleParaVisitante = (evento, equiposJugadora) => {
+  if (isAdmin()) return true;
+  const equiposEvento = Array.isArray(evento.equipos) ? evento.equipos : [];
+  const esParaTodos = equiposClub.every(equipo => equiposEvento.includes(equipo));
+  if (esParaTodos) return true;
+  if (!jugadoraAuthUser.value || equiposJugadora.length === 0) return false;
+  return equiposEvento.some(equipo => equiposJugadora.includes(equipo));
 };
 
 // Seleccionar evento
@@ -446,6 +515,10 @@ const confirmarEliminar = async (id) => {
 
 // Cargar eventos al montar
 onMounted(() => {
+  cargarEventos();
+});
+
+watch([jugadoraAuthUser, jugadoraData], () => {
   cargarEventos();
 });
 </script>

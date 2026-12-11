@@ -490,6 +490,11 @@
             <GestionarEntrenamientos />
           </div>
 
+          <!-- Eventos del club -->
+          <div v-if="activeTab === 'eventos-club'">
+            <GestionarEventosClub />
+          </div>
+
           <!-- Historial -->
           <div v-if="activeTab === 'historial'">
             <div class="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
@@ -699,6 +704,7 @@ import GestionarSolicitudesRegistro from '../components/GestionarSolicitudesRegi
 import GestionarMensajesContacto from '../components/GestionarMensajesContacto.vue';
 import GestionarSugerenciasClub from '../components/GestionarSugerenciasClub.vue';
 import GestionarEntrenamientos from '../components/GestionarEntrenamientos.vue';
+import GestionarEventosClub from '../components/GestionarEventosClub.vue';
 import GestionarPartidos from '../components/GestionarPartidos.vue';
 import EditorResultadosPartidosAdmin from '../components/EditorResultadosPartidosAdmin.vue';
 import GestionarUltimosResultados from '../components/GestionarUltimosResultados.vue';
@@ -779,6 +785,7 @@ const tabs = computed(() => {
     { id: 'sugerencias-club', label: 'Sugerencias club', icon: EnvelopeIcon },
     { id: 'jugadoras', label: 'Jugadoras', icon: UsersIcon },
     { id: 'entrenamientos', label: 'Entrenamientos', icon: CalendarIcon },
+    { id: 'eventos-club', label: 'Eventos del club', icon: GiftIcon },
     { id: 'banner-mensualidad', label: 'Banner Noticia/Mensualidad/Otros', icon: BellAlertIcon },
     { id: 'historial', label: 'Historial', icon: ChartBarIcon },
     { id: 'galeria', label: 'Galería', icon: CameraIcon },
@@ -788,19 +795,19 @@ const tabs = computed(() => {
   ];
 
   if (esAdmin.value) {
-    baseTabs.splice(8, 0, {
+    baseTabs.splice(9, 0, {
       id: 'ranking-asistencia',
       label: 'Ranking Asistencia',
       icon: ChartBarIcon,
     });
 
-    baseTabs.splice(9, 0, {
+    baseTabs.splice(10, 0, {
       id: 'seguimiento-entrenamientos',
       label: 'Carga post-entrenamiento',
       icon: ChartBarIcon,
     });
 
-    baseTabs.splice(10, 0, {
+    baseTabs.splice(11, 0, {
       id: 'campeonato-interno-live',
       label: 'Campeonato interno en vivo',
       icon: TrophyIcon,
