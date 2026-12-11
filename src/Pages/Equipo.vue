@@ -257,7 +257,7 @@
 import { ref, computed, watch, onMounted } from 'vue';
 import { ShoppingBagIcon, UserGroupIcon, BoltIcon, CalendarIcon, MapPinIcon, TrophyIcon } from '@heroicons/vue/24/outline';
 import { trackTabChange } from '../composables/useAnalytics';
-import logoBlanco from '@/assets/logoblanco.jpg';
+import logoVikingas from '../utils/logoVikingas.js';
 import fotoFutsal1 from '@/assets/futsal1.jpeg';
 import fotoFutsal2 from '@/assets/fustal2.jpeg';
 import fotoYesi from '@/assets/ct/WhatsApp Image 2026-05-27 at 17.21.16.jpeg';
@@ -369,7 +369,7 @@ const cargarEquipo = async (equipoId) => {
 
 // Función para obtener foto o logo por defecto
 const obtenerFoto = (foto) => {
-  return foto ? foto : logoBlanco;
+  return foto ? foto : logoVikingas;
 };
 
 // Función para verificar si una jugadora pertenece a un equipo

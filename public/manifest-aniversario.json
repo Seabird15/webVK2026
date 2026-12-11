@@ -1,0 +1,20 @@
+{
+  "name": "CD VIKINGAS - Fútbol Femenino",
+  "short_name": "CD VIKINGAS",
+  "description": "Club Deportivo de Fútbol Femenino - Puente Alto",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1112",
+  "theme_color": "#0b1112",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/logoVk7.webp",
+      "sizes": "768x778",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ],
+  "categories": ["sports", "lifestyle"],
+  "lang": "es-CL"
+}

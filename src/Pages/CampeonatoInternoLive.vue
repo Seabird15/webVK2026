@@ -215,7 +215,7 @@ import {
 import escudoTinky from '../assets/campeonato-interno/escudo-tinky-winky.jpeg';
 import escudoLegion from '../assets/campeonato-interno/escudo-legion-roja.jpeg';
 import escudoValkirias from '../assets/campeonato-interno/escudo-valkirias.jpeg';
-import logoBlanco from '../assets/campeonato-interno/VK LOGO BLANCO PNG.png';
+import logoVikingas from '../utils/logoVikingas.js';
 
 const partidos = ref([]);
 const cargando = ref(true);
@@ -239,7 +239,7 @@ const equipoDePosicion = (id) => {
   if (id === 'segundo') return tabla.value[1]?.id;
   return id;
 };
-const escudoDe = (id) => escudos[equipoDePosicion(id)] || logoBlanco;
+const escudoDe = (id) => escudos[equipoDePosicion(id)] || logoVikingas;
 const nombreDe = (id) => {
   if (id === 'primero') return tabla.value[0]?.nombreCorto || tabla.value[0]?.nombre || '1º de la tabla';
   if (id === 'segundo') return tabla.value[1]?.nombreCorto || tabla.value[1]?.nombre || '2º de la tabla';

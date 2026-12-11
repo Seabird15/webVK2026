@@ -291,7 +291,7 @@ import {
   cargarCampeonatoFirestore, 
   limpiarCampeonatoFirestore 
 } from '../firebase/campeonato4ta'
-import logoVikingas from '../assets/logoVk.png'
+import logoVikingas from '../utils/logoVikingas.js'
 import logoZorzales from '../assets/logos/zorzaleslogo.webp'
 import logoOdiosas from '../assets/logos/odiosas.jpg'
 import logoFenix from '../assets/logos/fenix.png'

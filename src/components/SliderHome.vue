@@ -6,7 +6,7 @@
       <div v-if="cargando" class="absolute inset-0 z-40 flex items-center justify-center bg-black/80 rounded-2xl">
         <div class="animate-pulse">
           <img 
-            src="@/assets/logoVk.png" 
+            :src="logoVikingas"
             alt="Cargando" 
             class="h-20 w-20 md:h-24 md:w-24 drop-shadow-lg"
           />
@@ -86,6 +86,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { obtenerSliderHome } from '../firebase/sliderHome';
+import logoVikingas from '../utils/logoVikingas.js';
 
 const currentIndex = ref(0);
 const touchStartX = ref(0);

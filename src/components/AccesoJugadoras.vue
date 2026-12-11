@@ -13,7 +13,7 @@
             <div class="absolute bottom-0 left-0 w-24 h-24 bg-primary/10 rounded-full blur-2xl"></div>
             
             <div class="relative z-10">
-              <img src="../assets/logoVk.png" alt="VK Vikingas" class="w-28 mx-auto mb-4 opacity-90 drop-shadow-lg">
+              <img :src="logoVikingas" alt="VK Vikingas" class="w-28 mx-auto mb-4 opacity-90 drop-shadow-lg">
               <h3 class="text-2xl md:text-3xl font-bold tracking-widest" style="font-family: 'Collegiate Black', sans-serif;">
                 PORTAL JUGADORAS
               </h3>
@@ -101,6 +101,7 @@ import {
   ArrowRightIcon
 } from '@heroicons/vue/24/outline';
 import { jugadoraAuthUser } from '../firebase/jugadorasAuth';
+import logoVikingas from '../utils/logoVikingas.js';
 
 const esJugadoraAutenticada = computed(() => jugadoraAuthUser.value !== null);
 

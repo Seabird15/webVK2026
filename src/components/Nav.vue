@@ -266,7 +266,7 @@ import {
   UserIcon,
 } from '@heroicons/vue/24/outline';
 import { trackOutboundClick } from '../composables/useAnalytics';
-import logoVikingas from '../assets/logoVk.png';
+import logoVikingas from '../utils/logoVikingas.js';
 import { authReady, authUser, userRole } from '../firebase/auth';
 import {
   authReady as jugadoraAuthReady,

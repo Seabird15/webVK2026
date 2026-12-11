@@ -183,6 +183,7 @@
 import { nextTick, onBeforeUnmount, onMounted } from 'vue';
 import { trackOutboundClick } from '../composables/useAnalytics';
 import { useLoader } from '../composables/useLoader.js';
+import logoVikingas from '../utils/logoVikingas.js';
 
 const imgCamiseta2026 = new URL('../assets/Indumentaria/Camiseta2026.jpeg', import.meta.url).href
 const imgHero = new URL('../assets/Indumentaria/Polera2026.png', import.meta.url).href
@@ -193,7 +194,7 @@ const imgCamisetaArqueras = new URL('../assets/Indumentaria/CamisetArqueras.png'
 const imgCamisetaTurquesa2024 = new URL('../assets/Indumentaria/CamisetaTurquesa2024.jpg', import.meta.url).href
 const imgCortavientos2025 = new URL('../assets/Indumentaria/Cortavientos2025.jpg', import.meta.url).href
 
-const imgHistoria = new URL('../assets/logoVk.png', import.meta.url).href
+const imgHistoria = logoVikingas
 
 const imgCuelloPolar = new URL('../assets/Indumentaria/CuelloPolar.png', import.meta.url).href
 const imgParkaVikingas = new URL('../assets/Indumentaria/Parka Vikingas.png', import.meta.url).href

@@ -42,7 +42,7 @@
             </div>
           </div>
 
-          <img :src="logoBlanco" alt="Vikingas" class="ci-fade hidden w-36 opacity-80 lg:block" style="animation-delay: 240ms;" />
+          <img :src="logoVikingas" alt="Vikingas" class="ci-fade hidden w-36 opacity-80 lg:block" style="animation-delay: 240ms;" />
         </div>
 
         <!-- Fechas strip -->
@@ -219,7 +219,7 @@
         <div class="absolute inset-0 opacity-6 bg-[repeating-linear-gradient(115deg,transparent_0,transparent_14px,#fff_14px,#fff_15px)]"></div>
       </div>
       <div class="relative mx-auto max-w-4xl px-4 py-20 text-center sm:px-6 lg:px-8 lg:py-28">
-        <img :src="logoBlanco" alt="Vikingas" class="mx-auto w-16 opacity-60" />
+        <img :src="logoVikingas" alt="Vikingas" class="mx-auto w-16 opacity-60" />
         <p class="mt-8 text-balance text-3xl font-black uppercase leading-tight text-white sm:text-5xl" style="font-family: 'Gobold High', system-ui, sans-serif;">
           Un solo equipo al final.<br />
           <span class="text-amber-400">Tres colores en guerra.</span>
@@ -235,7 +235,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { calcularTabla, escucharCampeonatoCompleto, inicializarNominasCampeonato, NOMINAS_INICIALES } from '../firebase/campeonatoInterno2'
-import logoBlanco from '../assets/campeonato-interno/VK LOGO BLANCO PNG.png'
+import logoVikingas from '../utils/logoVikingas.js'
 import fotoTiare from '../assets/campeonato-interno/Tiare.png'
 import fotoMi from '../assets/campeonato-interno/Mi.png'
 import fotoJesi from '../assets/campeonato-interno/Jesi.png'
@@ -345,7 +345,7 @@ const nombrePartido = (nombre) => {
 }
 const escudoFinalista = (posicion) => {
   const equipo = posicion === 'primero' ? tabla.value[0] : tabla.value[1]
-  return escudosPorEquipo[equipo?.id] || logoBlanco
+  return escudosPorEquipo[equipo?.id] || logoVikingas
 }
 
 const fechas = [

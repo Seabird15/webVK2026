@@ -111,7 +111,7 @@
 import { computed } from 'vue'
 import Eventos from './Eventos.vue'
 import fallbackBackground from '../assets/hero/vikingas-equipo-hero.webp'
-import logoImage from '../assets/logoVk.png'
+import logoImage from '../utils/logoVikingas.js'
 import { trackCTAClick } from '../composables/useAnalytics'
 
 const props = defineProps({

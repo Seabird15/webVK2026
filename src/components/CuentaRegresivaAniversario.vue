@@ -49,7 +49,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { CakeIcon } from '@heroicons/vue/24/outline';
-import logoVikingas from '../assets/logoVk.png';
+import logoVikingas from '../utils/logoVikingas.js';
 import { obtenerEventosClub, obtenerProximaFechaEventoClub } from '../firebase/eventosClub';
 
 const eventoAniversario = ref(null);

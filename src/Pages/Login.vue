@@ -160,7 +160,7 @@ import {
   UserCircleIcon,
 } from '@heroicons/vue/24/outline';
 import { login, isLoading, error, authUser, userRole } from '../firebase/auth';
-import logoVikingas from '../assets/logoVk.png';
+import logoVikingas from '../utils/logoVikingas.js';
 
 const router = useRouter();
 const email = ref('');

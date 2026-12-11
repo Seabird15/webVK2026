@@ -211,7 +211,7 @@ import {
 import escudoTinky from '../assets/campeonato-interno/escudo-tinky-winky.jpeg';
 import escudoLegion from '../assets/campeonato-interno/escudo-legion-roja.jpeg';
 import escudoValkirias from '../assets/campeonato-interno/escudo-valkirias.jpeg';
-import logoBlanco from '../assets/campeonato-interno/VK LOGO BLANCO PNG.png';
+import logoVikingas from '../utils/logoVikingas.js';
 
 const partidos = ref([]);
 const nominas = ref({ ...NOMINAS_INICIALES });
@@ -229,10 +229,10 @@ const golSeleccionado = reactive({});
 let unsubscribe = null;
 let temporizadorMensaje = null;
 
-const escudos = { tinky: escudoTinky, legion: escudoLegion, valkirias: escudoValkirias, primero: logoBlanco, segundo: logoBlanco };
+const escudos = { tinky: escudoTinky, legion: escudoLegion, valkirias: escudoValkirias, primero: logoVikingas, segundo: logoVikingas };
 const nombres = { tinky: 'Tinky Winky', legion: 'Legión Roja', valkirias: 'Valkirias', primero: '1º tabla', segundo: '2º tabla' };
 
-const escudoDe = (id) => escudos[id] || logoBlanco;
+const escudoDe = (id) => escudos[id] || logoVikingas;
 const nombreDe = (id) => nombres[id] || id;
 
 const tabla = computed(() => calcularTabla(partidos.value));

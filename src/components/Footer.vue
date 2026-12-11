@@ -14,7 +14,7 @@
 
         <!-- Center - Main Logo -->
         <div class="flex justify-center w-36">
-          <img src="@/assets/logoVk.png" alt="Club Deportivo Vikingas" class="h-10 object-contain" />
+          <img :src="logoVikingas" alt="Club Deportivo Vikingas" class="h-10 object-contain" />
         </div>
 
         <!-- Right section with Alianza and Spirit -->
@@ -37,6 +37,8 @@
 </template>
 
 <script setup>
+import logoVikingas from '../utils/logoVikingas.js';
+
 defineOptions({
   name: "Footer"
 });

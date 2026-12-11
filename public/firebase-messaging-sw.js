@@ -23,6 +23,9 @@ const messaging = firebase.messaging();
 // Manejar mensajes en segundo plano (cuando la página no está en primer plano)
 messaging.onBackgroundMessage(function(payload) {
   const notificationTitle = payload?.notification?.title || 'Notificación';
+  const logoVikingas = Date.now() < new Date(2027, 0, 1).getTime()
+    ? '/logoVk7.webp'
+    : '/logoVk.png';
 
   // Intentar obtener una URL de destino desde diferentes campos posibles del payload
   const clickAction =
@@ -34,7 +37,7 @@ messaging.onBackgroundMessage(function(payload) {
 
   const notificationOptions = {
     body: payload?.notification?.body || '',
-    icon: '/logoVk.png',
+    icon: logoVikingas,
     data: { click_action: clickAction }
   };
 

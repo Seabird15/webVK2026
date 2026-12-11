@@ -7,7 +7,7 @@
                 <!-- Logo con Pulsación -->
                 <div class="pulse-slow">
                     <img 
-                        src="@/assets/logoVk.png" 
+                        :src="logoVikingas"
                         alt="Vikingas" 
                         class="w-24 h-24 md:w-32 md:h-32 object-contain drop-shadow-lg"
                     />
@@ -24,6 +24,7 @@
 
 <script setup>
 import { useLoader } from '../composables/useLoader.js';
+import logoVikingas from '../utils/logoVikingas.js';
 
 const { isLoading, loadingMessage } = useLoader();
 </script>

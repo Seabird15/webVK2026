@@ -244,6 +244,7 @@
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import logoVikingas from '../utils/logoVikingas.js';
 
 const props = defineProps({
     liveBannerOnly: {
@@ -295,7 +296,7 @@ const irAMasDetalles = () => {
     window.location.href = props.detailsHref;
 };
 
-const logoUrlVikingas = new URL('../assets/logoVk.png', import.meta.url).href;
+const logoUrlVikingas = logoVikingas;
 const logoUrlVerserkers = new URL('../assets/versekersLogo.jpeg', import.meta.url).href;
 const logoUrlInternadas = new URL('../assets/internadasLogo.jpeg', import.meta.url).href;
 const logoUrlSiempreAlPalo = new URL('../assets/siemprealpaloLogo.jpeg', import.meta.url).href;
