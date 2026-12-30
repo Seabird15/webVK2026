@@ -866,6 +866,413 @@ exports.manageVkAwardSurvey = onCall(async (request) => {
   throw new functions.https.HttpsError("invalid-argument", "Acción de encuesta no válida.");
 });
 
+const EQUIPOS_ENCUESTA_CLUB = ["ascenso", "serieC", "escuela", "todos"];
+const TIPOS_ENCUESTA_CLUB = ["elecciones", "personalizada"];
+const CATEGORIAS_CANDIDATAS_ENCUESTA = ["todas", "ascenso", "serieC", "escuela"];
+const NOMBRES_EXCLUIDOS_CANDIDATAS_ENCUESTA = new Set(["yesi gallardo", "yesennia gallardo"]);
+const MAXIMO_VOTOS_POR_CONSULTA = 200;
+const encuestaClubRef = (encuestaId) =>
+  admin.firestore().collection("encuestasClub").doc(encuestaId);
+
+const normalizarEquipoEncuesta = (equipo = "") =>
+  normalizarCategoriaEquipo((equipo || "").toString().replace(/[\s_-]+/g, ""));
+
+const obtenerEquiposJugadoraEncuesta = (perfil = {}) => {
+  const equiposOriginales = Array.isArray(perfil.equipos) && perfil.equipos.length
+    ? perfil.equipos
+    : [perfil.equipo];
+  const equipos = new Set(
+    equiposOriginales.map(normalizarEquipoEncuesta)
+      .filter((equipo) => ["ascenso", "serieC", "escuela", "ambos"].includes(equipo))
+  );
+  if (equipos.has("ambos")) {
+    equipos.delete("ambos");
+    equipos.add("ascenso");
+    equipos.add("escuela");
+  }
+  return [...equipos];
+};
+
+const obtenerJugadoraEncuesta = async (uid) => {
+  const db = admin.firestore();
+  const [registroSnap, estadoSnap, loginSnap] = await Promise.all([
+    db.collection("jugadoraRegistro").doc(uid).get(),
+    db.collection("jugadoras").doc(uid).get(),
+    db.collection("jugadorasLogin").doc(uid).get()
+  ]);
+  const estado = (estadoSnap.data()?.estado || loginSnap.data()?.estado || "").toString().trim().toLowerCase();
+  if (!registroSnap.exists || estado !== "aprobada") {
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "Solo las jugadoras con acceso aprobado pueden participar en estas encuestas."
+    );
+  }
+
+  const perfil = registroSnap.data() || {};
+  const perfilAcceso = estadoSnap.data() || {};
+  const equipos = obtenerEquiposJugadoraEncuesta(perfil);
+  if (equipos.length === 0) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      "Completa tu perfil de equipo antes de participar en una encuesta."
+    );
+  }
+
+  const nombre = [perfil.nombre || perfilAcceso.nombre, perfil.apellido || perfilAcceso.apellido]
+    .map((parte) => (parte || "").toString().trim())
+    .filter(Boolean)
+    .join(" ");
+
+  return {
+    nombre: nombre || "Jugadora",
+    equipos,
+    equiposLabel: equipos.map((equipo) => equipo === "serieC"
+      ? "Serie C"
+      : equipo.charAt(0).toUpperCase() + equipo.slice(1)).join(", ")
+  };
+};
+
+const obtenerCandidatasEncuestaClub = async (equipoCandidatas) => {
+  const candidatasSnap = await admin.firestore().collection("jugadoraRegistro").get();
+  return candidatasSnap.docs
+    .map((candidataSnap) => {
+      const perfil = candidataSnap.data() || {};
+      const nombre = [perfil.nombre, perfil.apellido]
+        .map((parte) => (parte || "").toString().trim())
+        .filter(Boolean)
+        .join(" ");
+      return { perfil, nombre };
+    })
+    .filter(({ perfil, nombre }) => {
+      const nombreNormalizado = nombre
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+      return nombre
+        && !NOMBRES_EXCLUIDOS_CANDIDATAS_ENCUESTA.has(nombreNormalizado)
+        && (equipoCandidatas === "todas"
+          || obtenerEquiposJugadoraEncuesta(perfil).includes(equipoCandidatas));
+    })
+    .map(({ nombre }) => ({
+      id: crypto.randomBytes(12).toString("hex"),
+      texto: nombre
+    }))
+    .sort((a, b) => a.texto.localeCompare(b.texto, "es"));
+};
+
+const encuestaDisponibleParaEquipos = (encuesta, equipos) =>
+  encuesta.equipoDestino === "todos" || equipos.includes(encuesta.equipoDestino);
+
+const obtenerEstadoEncuestaClub = (snap) => {
+  const encuesta = snap.data() || {};
+  const opciones = Array.isArray(encuesta.opciones) ? encuesta.opciones : [];
+  const conteos = encuesta.conteosVotos || {};
+
+  return {
+    id: snap.id,
+    titulo: encuesta.titulo || "",
+    descripcion: encuesta.descripcion || "",
+    tipoEncuesta: encuesta.tipoEncuesta || "personalizada",
+    equipoCandidatas: encuesta.equipoCandidatas || "todas",
+    equipoDestino: encuesta.equipoDestino || "todos",
+    estado: encuesta.estado === "cerrada" ? "cerrada" : "abierta",
+    creadaEn: encuesta.creadaEn || null,
+    totalVotos: Number(encuesta.totalVotos) || 0,
+    resultados: opciones.map((opcion) => ({
+      id: opcion.id,
+      texto: opcion.texto,
+      votos: Number(conteos[opcion.id]) || 0
+    }))
+  };
+};
+
+exports.manageClubSurveys = onCall(async (request) => {
+  const uid = await resolverUidAutenticado(request.data, { auth: request.auth });
+  if (!uid) {
+    throw new functions.https.HttpsError("unauthenticated", "Inicia sesión para acceder a las encuestas.");
+  }
+
+  const accion = request.data?.accion;
+  const rol = await obtenerRolEncuestaVK(uid);
+  const esAdmin = rol === "admin";
+  const db = admin.firestore();
+
+  if (accion === "listar-admin") {
+    if (!esAdmin) {
+      throw new functions.https.HttpsError("permission-denied", "Solo administración puede consultar los resultados.");
+    }
+
+    const encuestasSnap = await db.collection("encuestasClub")
+      .orderBy("creadaEn", "desc")
+      .get();
+    return encuestasSnap.docs.map(obtenerEstadoEncuestaClub);
+  }
+
+  if (accion === "detalle-admin") {
+    if (!esAdmin) {
+      throw new functions.https.HttpsError("permission-denied", "Solo administración puede consultar quién votó.");
+    }
+
+    const encuestaId = (request.data?.encuestaId || "").toString();
+    if (!encuestaId || encuestaId.includes("/")) {
+      throw new functions.https.HttpsError("invalid-argument", "Selecciona una encuesta válida.");
+    }
+    const encuestaRef = encuestaClubRef(encuestaId);
+    const encuestaSnap = await encuestaRef.get();
+    if (!encuestaSnap.exists) {
+      throw new functions.https.HttpsError("not-found", "La encuesta ya no existe.");
+    }
+
+    let votosQuery = encuestaRef.collection("votos")
+      .orderBy("votadoEn", "asc")
+      .orderBy(admin.firestore.FieldPath.documentId(), "asc");
+    const cursor = request.data?.cursor;
+    if (Number.isInteger(cursor?.seconds) && Number.isInteger(cursor?.nanoseconds) && cursor.id) {
+      votosQuery = votosQuery.startAfter(
+        new admin.firestore.Timestamp(cursor.seconds, cursor.nanoseconds),
+        cursor.id.toString()
+      );
+    }
+    const votosSnap = await votosQuery.limit(MAXIMO_VOTOS_POR_CONSULTA).get();
+    const opciones = Array.isArray(encuestaSnap.data()?.opciones) ? encuestaSnap.data().opciones : [];
+    const votantes = votosSnap.docs.map((votoSnap) => {
+      const voto = votoSnap.data() || {};
+      const opcion = opciones.find((item) => item.id === voto.opcionId);
+      const votadoEn = voto.votadoEn;
+      return {
+        id: votoSnap.id,
+        nombre: voto.nombre || "Jugadora",
+        equipos: voto.equiposLabel || "",
+        opcion: opcion?.texto || "Opción no disponible",
+        cursor: votadoEn ? {
+          seconds: votadoEn.seconds,
+          nanoseconds: votadoEn.nanoseconds,
+          id: votoSnap.id
+        } : null
+      };
+    });
+
+    return {
+      votantes,
+      siguienteCursor: votantes[votantes.length - 1]?.cursor || cursor || null,
+      hayMasVotos: votosSnap.docs.length === MAXIMO_VOTOS_POR_CONSULTA
+    };
+  }
+
+  if (accion === "listar-jugadora") {
+    if (esAdmin) {
+      throw new functions.https.HttpsError("permission-denied", "La administración no puede acceder a la vista de votación.");
+    }
+    const jugadora = await obtenerJugadoraEncuesta(uid);
+    const encuestasSnap = await db.collection("encuestasClub")
+      .where("estado", "==", "abierta")
+      .get();
+    const encuestasDisponibles = encuestasSnap.docs.filter((encuestaSnap) =>
+      encuestaDisponibleParaEquipos(encuestaSnap.data() || {}, jugadora.equipos)
+    );
+
+    return Promise.all(encuestasDisponibles.map(async (encuestaSnap) => {
+      const votoSnap = await encuestaSnap.ref.collection("votos").doc(uid).get();
+      const encuesta = encuestaSnap.data() || {};
+      return {
+        id: encuestaSnap.id,
+        titulo: encuesta.titulo || "",
+        descripcion: encuesta.descripcion || "",
+        tipoEncuesta: encuesta.tipoEncuesta || "personalizada",
+        equipoCandidatas: encuesta.equipoCandidatas || "todas",
+        equipoDestino: encuesta.equipoDestino || "todos",
+        opciones: Array.isArray(encuesta.opciones) ? encuesta.opciones : [],
+        hasVoted: votoSnap.exists
+      };
+    }));
+  }
+
+  if (accion === "crear") {
+    if (!esAdmin) {
+      throw new functions.https.HttpsError("permission-denied", "Solo administración puede crear encuestas.");
+    }
+
+    const titulo = (request.data?.titulo || "").toString().trim();
+    const descripcion = (request.data?.descripcion || "").toString().trim();
+    const tipoEncuesta = (request.data?.tipoEncuesta || "").toString();
+    const equipoDestino = (request.data?.equipoDestino || "").toString();
+    const opcionesRecibidas = request.data?.opciones;
+    if (!titulo || titulo.length > 120) {
+      throw new functions.https.HttpsError("invalid-argument", "El título debe tener entre 1 y 120 caracteres.");
+    }
+    if (descripcion.length > 500) {
+      throw new functions.https.HttpsError("invalid-argument", "La descripción no puede superar los 500 caracteres.");
+    }
+    if (!EQUIPOS_ENCUESTA_CLUB.includes(equipoDestino)) {
+      throw new functions.https.HttpsError("invalid-argument", "Selecciona un equipo destino válido.");
+    }
+    if (!TIPOS_ENCUESTA_CLUB.includes(tipoEncuesta)) {
+      throw new functions.https.HttpsError("invalid-argument", "Selecciona un tipo de encuesta válido.");
+    }
+
+    let equipoCandidatas = null;
+    let opciones = [];
+    if (tipoEncuesta === "elecciones") {
+      equipoCandidatas = (request.data?.equipoCandidatas || "").toString();
+      if (!CATEGORIAS_CANDIDATAS_ENCUESTA.includes(equipoCandidatas)) {
+        throw new functions.https.HttpsError("invalid-argument", "Selecciona una categoría de candidatas válida.");
+      }
+      opciones = await obtenerCandidatasEncuestaClub(equipoCandidatas);
+      if (opciones.length < 2) {
+        throw new functions.https.HttpsError(
+          "failed-precondition",
+          "Se necesitan al menos dos jugadoras registradas en la categoría seleccionada."
+        );
+      }
+    } else {
+      if (!Array.isArray(opcionesRecibidas) || opcionesRecibidas.length < 2 || opcionesRecibidas.length > 10) {
+        throw new functions.https.HttpsError("invalid-argument", "La encuesta personalizada debe tener entre 2 y 10 opciones.");
+      }
+      const opcionesLimpias = opcionesRecibidas.map((opcion) =>
+        typeof opcion === "string" ? opcion.trim() : ""
+      );
+      if (opcionesLimpias.some((opcion) => !opcion || opcion.length > 80)) {
+        throw new functions.https.HttpsError("invalid-argument", "Cada opción debe tener entre 1 y 80 caracteres.");
+      }
+      const opcionesUnicas = new Set(opcionesLimpias.map((opcion) =>
+        opcion.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      ));
+      if (opcionesUnicas.size !== opcionesLimpias.length) {
+        throw new functions.https.HttpsError("invalid-argument", "Las opciones de la encuesta no pueden repetirse.");
+      }
+      opciones = opcionesLimpias.map((texto) => ({
+        id: crypto.randomBytes(12).toString("hex"),
+        texto
+      }));
+    }
+
+    const encuestaRef = db.collection("encuestasClub").doc();
+    await encuestaRef.create({
+      titulo,
+      descripcion,
+      tipoEncuesta,
+      equipoCandidatas,
+      equipoDestino,
+      opciones,
+      conteosVotos: Object.fromEntries(opciones.map((opcion) => [opcion.id, 0])),
+      totalVotos: 0,
+      estado: "abierta",
+      creadaPor: uid,
+      creadaEn: admin.firestore.FieldValue.serverTimestamp(),
+      actualizadaEn: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { id: encuestaRef.id };
+  }
+
+  if (accion === "votar") {
+    if (esAdmin) {
+      throw new functions.https.HttpsError("permission-denied", "Las cuentas de administración no pueden votar.");
+    }
+    const jugadora = await obtenerJugadoraEncuesta(uid);
+    const encuestaId = (request.data?.encuestaId || "").toString();
+    const opcionId = (request.data?.opcionId || "").toString();
+    if (!encuestaId || encuestaId.includes("/")) {
+      throw new functions.https.HttpsError("invalid-argument", "Selecciona una encuesta válida.");
+    }
+    const encuestaRef = encuestaClubRef(encuestaId);
+    const votoRef = encuestaRef.collection("votos").doc(uid);
+
+    await db.runTransaction(async (transaction) => {
+      const [encuestaSnap, votoSnap] = await Promise.all([
+        transaction.get(encuestaRef),
+        transaction.get(votoRef)
+      ]);
+      if (!encuestaSnap.exists) {
+        throw new functions.https.HttpsError("not-found", "La encuesta ya no está disponible.");
+      }
+      const encuesta = encuestaSnap.data() || {};
+      if (encuesta.estado !== "abierta") {
+        throw new functions.https.HttpsError("failed-precondition", "La encuesta ya está cerrada.");
+      }
+      if (!encuestaDisponibleParaEquipos(encuesta, jugadora.equipos)) {
+        throw new functions.https.HttpsError("permission-denied", "Esta encuesta no está dirigida a tu equipo.");
+      }
+      if (!Array.isArray(encuesta.opciones) || !encuesta.opciones.some((opcion) => opcion.id === opcionId)) {
+        throw new functions.https.HttpsError("invalid-argument", "Selecciona una opción válida.");
+      }
+      if (votoSnap.exists) {
+        throw new functions.https.HttpsError("already-exists", "Ya registraste tu voto en esta encuesta.");
+      }
+
+      const conteosVotos = encuesta.conteosVotos || {};
+      transaction.create(votoRef, {
+        nombre: jugadora.nombre,
+        equipos: jugadora.equipos,
+        equiposLabel: jugadora.equiposLabel,
+        opcionId,
+        votadoEn: admin.firestore.FieldValue.serverTimestamp()
+      });
+      transaction.update(encuestaRef, {
+        conteosVotos: {
+          ...conteosVotos,
+          [opcionId]: (Number(conteosVotos[opcionId]) || 0) + 1
+        },
+        totalVotos: (Number(encuesta.totalVotos) || 0) + 1,
+        actualizadaEn: admin.firestore.FieldValue.serverTimestamp()
+      });
+    });
+    return { success: true };
+  }
+
+  if (accion === "cerrar") {
+    if (!esAdmin) {
+      throw new functions.https.HttpsError("permission-denied", "Solo administración puede cerrar encuestas.");
+    }
+    const encuestaId = (request.data?.encuestaId || "").toString();
+    if (!encuestaId || encuestaId.includes("/")) {
+      throw new functions.https.HttpsError("invalid-argument", "Selecciona una encuesta válida.");
+    }
+    const encuestaRef = encuestaClubRef(encuestaId);
+    await db.runTransaction(async (transaction) => {
+      const encuestaSnap = await transaction.get(encuestaRef);
+      if (!encuestaSnap.exists) {
+        throw new functions.https.HttpsError("not-found", "La encuesta ya no existe.");
+      }
+      if (encuestaSnap.data()?.estado === "cerrada") return;
+      transaction.update(encuestaRef, {
+        estado: "cerrada",
+        cerradaEn: admin.firestore.FieldValue.serverTimestamp(),
+        cerradaPor: uid,
+        actualizadaEn: admin.firestore.FieldValue.serverTimestamp()
+      });
+    });
+    return { success: true };
+  }
+
+  if (accion === "eliminar") {
+    if (!esAdmin) {
+      throw new functions.https.HttpsError("permission-denied", "Solo administración puede eliminar encuestas.");
+    }
+    const encuestaId = (request.data?.encuestaId || "").toString();
+    if (!encuestaId || encuestaId.includes("/")) {
+      throw new functions.https.HttpsError("invalid-argument", "Selecciona una encuesta válida.");
+    }
+    const encuestaRef = encuestaClubRef(encuestaId);
+    const encuestaSnap = await encuestaRef.get();
+    if (!encuestaSnap.exists) {
+      throw new functions.https.HttpsError("not-found", "La encuesta ya no existe.");
+    }
+    if (encuestaSnap.data()?.estado !== "cerrada") {
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "Solo se pueden eliminar encuestas que ya estén cerradas."
+      );
+    }
+
+    await db.recursiveDelete(encuestaRef);
+    return { success: true };
+  }
+
+  throw new functions.https.HttpsError("invalid-argument", "Acción de encuesta no válida.");
+});
+
 /**
  * Cloud Function para SUSCRIBIR un token de dispositivo a un tema (topic).
  */

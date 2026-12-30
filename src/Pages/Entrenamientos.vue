@@ -21,7 +21,8 @@
 
     <div class="xl:mx-auto xl:max-w-7xl xl:grid xl:grid-cols-[1fr_360px] xl:items-start xl:gap-8 xl:px-4">
     <div class="xl:col-start-1 xl:min-w-0">
-    <div v-if="!esAdmin && jugadoraAuthUser?.uid && jugadoraData" class="mx-auto mt-2 max-w-6xl px-4 sm:mt-4 sm:px-6">
+    <div v-if="!esAdmin && jugadoraAuthUser?.uid && jugadoraData" class="mx-auto mt-2 max-w-6xl space-y-4 px-4 sm:mt-4 sm:px-6">
+      <EncuestasEntrenamiento />
       <CuestionarioBienestar
         :entrenamientos="entrenamientos"
         :equipo="equipoSeleccionado"
@@ -1420,6 +1421,7 @@ import { obtenerTotalesEstadisticasJugadora } from '../firebase/estadisticas';
 import InfoUltimaActualizacion from '../components/InfoUltimaActualizacion.vue';
 import CuestionarioBienestar from '../components/CuestionarioBienestar.vue';
 import EncuestaJugadoraVK from '../components/EncuestaJugadoraVK.vue';
+import EncuestasEntrenamiento from '../components/EncuestasEntrenamiento.vue';
 import EntrenamientosHeader from '../components/EntrenamientosHeader.vue';
 import FeedbackPendientes from '../components/FeedbackPendientes.vue';
 import ResumenJugadoraEntrenamientos from '../components/ResumenJugadoraEntrenamientos.vue';

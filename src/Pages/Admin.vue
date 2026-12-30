@@ -643,6 +643,10 @@
             <EncuestaJugadoraVK :es-admin="esAdmin" :puede-votar="false" />
           </div>
 
+          <div v-if="activeTab === 'encuestas-club' && esAdmin">
+            <GestionEncuestasClub />
+          </div>
+
           <!-- Estadísticas -->
           <div v-if="activeTab === 'estadisticas'">
             <GestionarEstadisticas />
@@ -698,6 +702,7 @@ import GestionarRankingAsistencia from '../components/GestionarRankingAsistencia
 import GestionarSeguimientoEntrenamientos from '../components/GestionarSeguimientoEntrenamientos.vue';
 import GestionarCampeonatoInterno2 from '../components/GestionarCampeonatoInterno2.vue';
 import EncuestaJugadoraVK from '../components/EncuestaJugadoraVK.vue';
+import GestionEncuestasClub from '../components/GestionEncuestasClub.vue';
 import GestionarEstadisticas from '../components/GestionarEstadisticas.vue';
 import GestionarSliderHome from '../components/GestionarSliderHome.vue';
 import GestionarSolicitudesRegistro from '../components/GestionarSolicitudesRegistro.vue';
@@ -811,6 +816,12 @@ const tabs = computed(() => {
       id: 'campeonato-interno-live',
       label: 'Campeonato interno en vivo',
       icon: TrophyIcon,
+    });
+
+    baseTabs.push({
+      id: 'encuestas-club',
+      label: 'Encuestas',
+      icon: ChartBarIcon,
     });
 
     baseTabs.push({
