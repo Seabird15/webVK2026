@@ -2,6 +2,7 @@
     import Nav from './components/Nav.vue';
     import Loader from './components/Loader.vue';
     import Footer from './components/Footer.vue';
+    import AvisoMensualidadAtrasada from './components/AvisoMensualidadAtrasada.vue';
 
     import { watch, onMounted } from 'vue';
 import { jugadoraData, authReady, obtenerEquiposJugadoraDesdeDatos, obtenerEquipoJugadora } from './firebase/jugadorasAuth'; // Importar authReady
@@ -66,6 +67,7 @@ watch(jugadoraData, (newData, oldData) => {
       <RouterView />
     </main>
     <Footer />
+    <AvisoMensualidadAtrasada />
   </div>
 </template>
 

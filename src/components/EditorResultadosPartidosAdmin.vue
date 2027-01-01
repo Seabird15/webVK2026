@@ -434,7 +434,7 @@ import {
 import { updateDoc, doc, collection, query, where, onSnapshot, arrayUnion, increment } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { fetchJugadorasRegistradasPorEquipo } from '../firebase/jugadorasAuth';
-import { actualizarContadorEstadistica } from '../firebase/estadisticas';
+import { actualizarContadorEstadistica, obtenerAnioEstadisticaDesdeFecha } from '../firebase/estadisticas';
 
 // Reactive state
 const partidosAscenso = ref([]);
@@ -809,7 +809,8 @@ const agregarGoleador = async (partido, lado) => {
         jugadoraNombre: nombre,
         tipo: partido.tipo,
         campo: 'goles',
-        delta: 1
+        delta: 1,
+        anio: obtenerAnioEstadisticaDesdeFecha(partido.fecha)
       });
     }
 
@@ -852,7 +853,8 @@ const removerGoleador = async (partido, lado, indice) => {
         jugadoraNombre: goleador.jugadoraNombre || goleador.jugadora,
         tipo: partido.tipo,
         campo: 'goles',
-        delta: -1
+        delta: -1,
+        anio: obtenerAnioEstadisticaDesdeFecha(partido.fecha)
       });
     }
     mostrarMensaje('Gol eliminado ✓');
@@ -895,7 +897,8 @@ const agregarAsistencia = async (partido) => {
       jugadoraNombre: nombre,
       tipo: partido.tipo,
       campo: 'asistencias',
-      delta: 1
+      delta: 1,
+      anio: obtenerAnioEstadisticaDesdeFecha(partido.fecha)
     });
 
     limpiarFormularioAsistencia(partido.id);
@@ -927,7 +930,8 @@ const removerAsistencia = async (partido, indice) => {
       jugadoraNombre: asistencia.asistenteNombre || asistencia.asistente,
       tipo: partido.tipo,
       campo: 'asistencias',
-      delta: -1
+      delta: -1,
+      anio: obtenerAnioEstadisticaDesdeFecha(partido.fecha)
     });
     
     mostrarMensaje('Asistencia eliminada ✓');

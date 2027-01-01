@@ -201,8 +201,8 @@ const obtenerDestinatariasEntrenamiento = async (equipo) => {
         .toLowerCase();
 
       return {
-        id: docSnap.id,
         ...data,
+        id: docSnap.id,
         email
       };
     })
@@ -212,6 +212,74 @@ const obtenerDestinatariasEntrenamiento = async (equipo) => {
       dedupe.add(jugadora.email);
       return true;
     });
+};
+
+const obtenerFechaInscripcionMs = (valor) => {
+  if (typeof valor?.toMillis === "function") return valor.toMillis();
+  if (Number.isFinite(valor?.seconds)) return valor.seconds * 1000;
+
+  const fecha = valor instanceof Date ? valor : new Date(valor);
+  return Number.isNaN(fecha.getTime()) ? 0 : fecha.getTime();
+};
+
+const normalizarNombreJugadora = (nombre = "") => nombre
+  .toString()
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "")
+  .trim()
+  .toLowerCase()
+  .replace(/\s+/g, " ");
+
+const PRIORIDAD_ESTADO_INSCRIPCION = { confirmada: 3, baja: 2, pendiente: 1 };
+
+const registrarEstadoInscripcionVigente = (estados, clave, inscripcion) => {
+  if (!clave) return;
+
+  const estado = (inscripcion.estado || "confirmada").toString().trim().toLowerCase();
+  const fechaMs = obtenerFechaInscripcionMs(inscripcion.updatedAt || inscripcion.createdAt);
+  const existente = estados.get(clave);
+  const prioridadNueva = PRIORIDAD_ESTADO_INSCRIPCION[estado] || 0;
+  const prioridadExistente = PRIORIDAD_ESTADO_INSCRIPCION[existente?.estado] || 0;
+
+  if (
+    !existente
+    || fechaMs > existente.fechaMs
+    || (fechaMs === existente.fechaMs && prioridadNueva > prioridadExistente)
+  ) {
+    estados.set(clave, { estado, fechaMs });
+  }
+};
+
+const obtenerDestinatariasSinInscripcion = async (entrenamientoId, destinatarias = []) => {
+  if (destinatarias.length === 0) return [];
+
+  const inscripcionesSnapshot = await admin.firestore()
+    .collection("inscripcionesEntrenamientos")
+    .where("entrenamientoId", "==", entrenamientoId)
+    .get();
+  const estadosPorId = new Map();
+  const estadosSinIdPorNombre = new Map();
+
+  inscripcionesSnapshot.docs.forEach((docSnap) => {
+    const inscripcion = docSnap.data() || {};
+    const jugadoraId = (inscripcion.jugadoraId || "").toString().trim();
+    const nombre = normalizarNombreJugadora(
+      inscripcion.jugadoraNombre || `${inscripcion.nombre || ""} ${inscripcion.apellido || ""}`
+    );
+
+    if (jugadoraId) {
+      registrarEstadoInscripcionVigente(estadosPorId, jugadoraId, inscripcion);
+    } else {
+      registrarEstadoInscripcionVigente(estadosSinIdPorNombre, nombre, inscripcion);
+    }
+  });
+
+  return destinatarias.filter((jugadora) => {
+    const id = (jugadora.uid || jugadora.id || "").toString().trim();
+    const nombre = normalizarNombreJugadora(`${jugadora.nombre || ""} ${jugadora.apellido || ""}`);
+    const estado = estadosPorId.get(id) || estadosSinIdPorNombre.get(nombre);
+    return !estado || !["confirmada", "baja"].includes(estado.estado);
+  });
 };
 
 const MAX_DESTINATARIAS_POR_ENVIO = 100;
@@ -379,13 +447,28 @@ const procesarCorreoEntrenamiento = async ({
     });
   }
 
-  const destinatarias = await obtenerDestinatariasEntrenamiento(entrenamiento.equipo);
-  if (destinatarias.length === 0) {
+  const destinatariasDelEquipo = await obtenerDestinatariasEntrenamiento(entrenamiento.equipo);
+  if (destinatariasDelEquipo.length === 0) {
     return persistirEstadoCorreo(entrenamientoRef, {
       status: "no_recipients",
       enabled: true,
       recipientsCount: 0,
       sentCount: 0,
+      errors: [],
+      mode: modo,
+      source: origen,
+      ...(solicitadoPorUid ? { requestedByUid: solicitadoPorUid } : {})
+    });
+  }
+
+  const destinatarias = await obtenerDestinatariasSinInscripcion(entrenamientoId, destinatariasDelEquipo);
+  if (destinatarias.length === 0) {
+    return persistirEstadoCorreo(entrenamientoRef, {
+      status: "no_pending_recipients",
+      enabled: true,
+      recipientsCount: 0,
+      sentCount: 0,
+      excludedCount: destinatariasDelEquipo.length,
       errors: [],
       mode: modo,
       source: origen,
@@ -1389,5 +1472,230 @@ exports.limpiarMurosMensajesClub = onSchedule(
     await batch.commit();
 
     functions.logger.info(`limpiarMurosMensajesClub: se borraron ${snapshot.size} mensajes vencidos`);
+  }
+);
+
+const obtenerMesActualSantiago = (fecha = new Date()) => {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Santiago",
+    year: "numeric",
+    month: "2-digit"
+  }).formatToParts(fecha);
+  const anio = partes.find((parte) => parte.type === "year")?.value;
+  const mes = partes.find((parte) => parte.type === "month")?.value;
+
+  if (!anio || !mes) {
+    throw new Error("No se pudo determinar el mes actual en Chile.");
+  }
+
+  return `${anio}-${mes}`;
+};
+
+const ESTADOS_PAGO_MENSUALIDAD = new Set(["pagado", "pendiente", "aplazado", "atrasado"]);
+const obtenerEstadoPagoMensualidad = (pago = {}) => {
+  const estado = (pago.estado || "").toString().trim().toLowerCase();
+  if (ESTADOS_PAGO_MENSUALIDAD.has(estado)) return estado;
+  return pago.pagado === true ? "pagado" : "pendiente";
+};
+
+exports.manageMonthlyPayments = onCall(async (request) => {
+  const uid = await resolverUidAutenticado(request.data, { auth: request.auth });
+  if (!uid) {
+    throw new functions.https.HttpsError("unauthenticated", "Inicia sesión para consultar los pagos.");
+  }
+
+  const accion = (request.data?.accion || "").toString();
+  if (!["listar-admin", "actualizar-admin", "actualizar-habilitacion-admin", "estado-jugadora"].includes(accion)) {
+    throw new functions.https.HttpsError("invalid-argument", "La acción de pagos no es válida.");
+  }
+
+  const db = admin.firestore();
+  if (accion === "estado-jugadora") {
+    const [registroSnapshot, jugadoraSnapshot, loginSnapshot] = await Promise.all([
+      db.collection("jugadoraRegistro").doc(uid).get(),
+      db.collection("jugadoras").doc(uid).get(),
+      db.collection("jugadorasLogin").doc(uid).get()
+    ]);
+    const estadoAcceso = (jugadoraSnapshot.data()?.estado || loginSnapshot.data()?.estado || "")
+      .toString()
+      .trim()
+      .toLowerCase();
+
+    if (!registroSnapshot.exists || estadoAcceso !== "aprobada") {
+      return { atrasada: false };
+    }
+
+    const mesActual = obtenerMesActualSantiago();
+    const [pagoSnapshot, configuracionSnapshot] = await Promise.all([
+      db.collection("pagosMensualidad").doc(`${mesActual}_${uid}`).get(),
+      db.collection("pagosConfiguracion").doc(uid).get()
+    ]);
+    const estadoPago = obtenerEstadoPagoMensualidad(pagoSnapshot.data() || {});
+    return {
+      atrasada: configuracionSnapshot.data()?.habilitada !== false && estadoPago === "atrasado"
+    };
+  }
+
+  const rol = await obtenerRolEncuestaVK(uid);
+  if (rol !== "admin") {
+    throw new functions.https.HttpsError("permission-denied", "Solo administración puede gestionar los pagos.");
+  }
+
+  if (accion === "actualizar-habilitacion-admin") {
+    const jugadoraId = (request.data?.jugadoraId || "").toString().trim();
+    const habilitada = request.data?.habilitada;
+    if (!jugadoraId || jugadoraId.includes("/") || typeof habilitada !== "boolean") {
+      throw new functions.https.HttpsError("invalid-argument", "El estado de activación no es válido.");
+    }
+
+    const jugadoraRef = db.collection("jugadoraRegistro").doc(jugadoraId);
+    const configuracionRef = db.collection("pagosConfiguracion").doc(jugadoraId);
+    await db.runTransaction(async (transaction) => {
+      const jugadoraSnapshot = await transaction.get(jugadoraRef);
+      if (!jugadoraSnapshot.exists) {
+        throw new functions.https.HttpsError("not-found", "No se encontró la jugadora.");
+      }
+
+      const datosJugadora = jugadoraSnapshot.data() || {};
+      const equipos = obtenerEquiposJugadoraEncuesta(datosJugadora)
+        .filter((equipo) => ["ascenso", "serieC", "escuela"].includes(equipo));
+      if (equipos.length === 0) {
+        throw new functions.https.HttpsError("failed-precondition", "La jugadora no pertenece a un equipo válido.");
+      }
+
+      transaction.set(configuracionRef, {
+        jugadoraId,
+        habilitada,
+        actualizado: admin.firestore.FieldValue.serverTimestamp()
+      });
+    });
+
+    return { success: true };
+  }
+
+  const mes = (request.data?.mes || "").toString();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
+    throw new functions.https.HttpsError("invalid-argument", "Selecciona un mes válido.");
+  }
+  if (mes !== obtenerMesActualSantiago()) {
+    throw new functions.https.HttpsError("failed-precondition", "Solo se puede gestionar el mes actual.");
+  }
+
+  if (accion === "listar-admin") {
+    const [jugadorasSnapshot, pagosSnapshot, configuracionesSnapshot] = await Promise.all([
+      db.collection("jugadoraRegistro").get(),
+      db.collection("pagosMensualidad").where("mes", "==", mes).get(),
+      db.collection("pagosConfiguracion").get()
+    ]);
+
+    const jugadoras = jugadorasSnapshot.docs
+      .map((jugadoraSnap) => {
+        const datos = jugadoraSnap.data() || {};
+        const equipos = obtenerEquiposJugadoraEncuesta(datos)
+          .filter((equipo) => ["ascenso", "serieC", "escuela"].includes(equipo));
+
+        return {
+          id: jugadoraSnap.id,
+          nombre: (datos.nombre || "").toString().trim(),
+          apellido: (datos.apellido || "").toString().trim(),
+          equipos
+        };
+      })
+      .filter((jugadora) => jugadora.equipos.length > 0)
+      .sort((a, b) => {
+        const apellido = a.apellido.localeCompare(b.apellido, "es");
+        return apellido || a.nombre.localeCompare(b.nombre, "es");
+      });
+
+    const estadosPagoPorJugadora = Object.fromEntries(
+      pagosSnapshot.docs
+        .map((pagoSnap) => pagoSnap.data())
+        .filter((pago) => pago.jugadoraId)
+        .map((pago) => [pago.jugadoraId, obtenerEstadoPagoMensualidad(pago)])
+    );
+    const habilitacionesPorJugadora = Object.fromEntries(
+      configuracionesSnapshot.docs.map((configuracion) => [
+        configuracion.id,
+        configuracion.data()?.habilitada !== false
+      ])
+    );
+
+    return { jugadoras, estadosPagoPorJugadora, habilitacionesPorJugadora };
+  }
+
+  const jugadoraId = (request.data?.jugadoraId || "").toString().trim();
+  const estado = (request.data?.estado || "").toString().trim().toLowerCase();
+  if (!jugadoraId || jugadoraId.includes("/") || !ESTADOS_PAGO_MENSUALIDAD.has(estado)) {
+    throw new functions.https.HttpsError("invalid-argument", "El estado de pago no es válido.");
+  }
+
+  const jugadoraRef = db.collection("jugadoraRegistro").doc(jugadoraId);
+  const configuracionRef = db.collection("pagosConfiguracion").doc(jugadoraId);
+  const pagoRef = db.collection("pagosMensualidad").doc(`${mes}_${jugadoraId}`);
+  await db.runTransaction(async (transaction) => {
+    const [jugadoraSnapshot, configuracionSnapshot] = await Promise.all([
+      transaction.get(jugadoraRef),
+      transaction.get(configuracionRef)
+    ]);
+    if (!jugadoraSnapshot.exists) {
+      throw new functions.https.HttpsError("not-found", "No se encontró la jugadora.");
+    }
+
+    const datosJugadora = jugadoraSnapshot.data() || {};
+    if (configuracionSnapshot.data()?.habilitada === false) {
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "Los pagos de esta jugadora están desactivados."
+      );
+    }
+
+    const equipos = obtenerEquiposJugadoraEncuesta(datosJugadora)
+      .filter((equipo) => ["ascenso", "serieC", "escuela"].includes(equipo));
+    if (equipos.length === 0) {
+      throw new functions.https.HttpsError("failed-precondition", "La jugadora no pertenece a un equipo válido.");
+    }
+
+    transaction.set(pagoRef, {
+      mes,
+      jugadoraId,
+      nombre: (datosJugadora.nombre || "").toString().trim(),
+      apellido: (datosJugadora.apellido || "").toString().trim(),
+      equipos,
+      estado,
+      actualizado: admin.firestore.FieldValue.serverTimestamp()
+    });
+  });
+
+  return { success: true };
+});
+
+exports.limpiarPagosMensualidad = onSchedule(
+  { schedule: "5 0 1 * *", timeZone: "America/Santiago" },
+  async () => {
+    const mesActual = obtenerMesActualSantiago();
+    const pagosRef = admin.firestore().collection("pagosMensualidad");
+    let totalEliminados = 0;
+
+    while (true) {
+      const vencidos = await pagosRef
+        .where("mes", "<", mesActual)
+        .orderBy("mes")
+        .limit(400)
+        .get();
+
+      if (vencidos.empty) break;
+
+      const batch = admin.firestore().batch();
+      vencidos.docs.forEach((pago) => batch.delete(pago.ref));
+      await batch.commit();
+      totalEliminados += vencidos.size;
+
+      if (vencidos.size < 400) break;
+    }
+
+    functions.logger.info("limpiarPagosMensualidad completado", {
+      mesActual,
+      totalEliminados
+    });
   }
 );

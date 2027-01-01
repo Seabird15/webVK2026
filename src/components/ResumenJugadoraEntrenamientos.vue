@@ -89,8 +89,32 @@
         </div>
 
         <div v-if="estadisticas" class="min-w-0 rounded-xl border border-gray-200 bg-white p-3 shadow-sm sm:col-span-2">
-          <p class="mb-2 text-[9px] font-black uppercase tracking-wide text-gray-500">Rendimiento</p>
-          <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <p class="text-[9px] font-black uppercase tracking-wide text-gray-500">Rendimiento</p>
+            <select
+              :value="anioEstadisticas"
+              aria-label="Año de las estadísticas de rendimiento"
+              class="min-h-11 rounded-lg border border-gray-300 bg-white px-2 text-xs font-bold text-gray-700 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+              @change="emit('cambiar-anio-estadisticas', Number($event.target.value))"
+            >
+              <option v-for="anio in aniosEstadisticas" :key="anio" :value="anio">{{ anio }}</option>
+            </select>
+          </div>
+          <div v-if="cargandoEstadisticas" class="flex min-h-16 items-center justify-center gap-2 text-sm font-semibold text-gray-600" role="status">
+            <ArrowPathIcon class="size-4 animate-spin text-primary" aria-hidden="true" />
+            <span>Cargando estadísticas...</span>
+          </div>
+          <div v-else-if="errorEstadisticas" class="flex min-h-16 items-center justify-center gap-3 text-sm text-red-700" role="alert">
+            <span>{{ errorEstadisticas }}</span>
+            <button
+              type="button"
+              class="min-h-11 rounded-lg border border-red-300 px-3 font-bold hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500/30"
+              @click="emit('reintentar-estadisticas')"
+            >
+              Reintentar
+            </button>
+          </div>
+          <div v-else class="grid grid-cols-3 gap-2 text-center">
             <div class="rounded-lg bg-emerald-50 py-2">
               <p class="text-sm font-black leading-none text-emerald-700">G</p>
               <p class="mt-1 text-xl font-black leading-none tabular-nums text-emerald-800">{{ estadisticas.goles || 0 }}</p>
@@ -116,7 +140,7 @@
 
 <script setup>
 import { computed } from 'vue';
-import { CakeIcon, CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import { ArrowPathIcon, CakeIcon, CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 
 const props = defineProps({
   jugadora: { type: Object, default: null },
@@ -124,8 +148,14 @@ const props = defineProps({
   cumpleaniosHoy: { type: Array, default: () => [] },
   proximoCumpleanios: { type: Array, default: () => [] },
   estadisticas: { type: Object, default: null },
+  cargandoEstadisticas: { type: Boolean, default: false },
+  errorEstadisticas: { type: String, default: '' },
+  anioEstadisticas: { type: Number, default: () => new Date().getFullYear() },
+  aniosEstadisticas: { type: Array, default: () => [2026, new Date().getFullYear()] },
   porcentajeAsistencia: { type: Number, default: 0 }
 });
+
+const emit = defineEmits(['cambiar-anio-estadisticas', 'reintentar-estadisticas']);
 
 const formatearEstadoSalud = (estado) => ({
   disponible: 'Disponible',

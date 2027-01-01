@@ -23,6 +23,36 @@ export const COLECCIONES_ESTADISTICAS = {
 
 const TIPOS_COMPETICION = new Set(['partido', 'competicion', 'competición', 'liga']);
 const TIPOS_AMISTOSO = new Set(['amistoso', 'amistosos']);
+const ANIO_DATOS_LEGACY = 2026;
+
+const normalizarAnioEstadistica = (anio = new Date().getFullYear()) => {
+  const anioNormalizado = Number(anio);
+  return Number.isInteger(anioNormalizado) && anioNormalizado >= 1900
+    ? anioNormalizado
+    : new Date().getFullYear();
+};
+
+export const obtenerAnioEstadisticaDesdeFecha = (fecha, anioPorDefecto = new Date().getFullYear()) => {
+  if (typeof fecha === 'string') {
+    const anioEnFecha = fecha.match(/^(\d{4})(?:[-/]|$)/)?.[1];
+    if (anioEnFecha) return Number(anioEnFecha);
+  }
+
+  let fechaNormalizada = fecha;
+  if (typeof fecha?.toDate === 'function') {
+    fechaNormalizada = fecha.toDate();
+  } else if (fecha && typeof fecha === 'object' && Number.isFinite(fecha.seconds)) {
+    fechaNormalizada = new Date(fecha.seconds * 1000);
+  }
+
+  const fechaParseada = fechaNormalizada instanceof Date
+    ? fechaNormalizada
+    : new Date(fechaNormalizada);
+
+  return Number.isNaN(fechaParseada.getTime())
+    ? normalizarAnioEstadistica(anioPorDefecto)
+    : fechaParseada.getFullYear();
+};
 
 const crearBloqueBase = () => ({
   goles: 0,
@@ -104,6 +134,23 @@ const calcularTotales = (estadisticasActuales = {}) => {
   };
 };
 
+const obtenerEstadisticasTemporada = (datos = {}, anio = new Date().getFullYear()) => {
+  const anioNormalizado = normalizarAnioEstadistica(anio);
+  const temporada = datos.temporadas?.[String(anioNormalizado)];
+
+  if (temporada) {
+    return construirEstadisticasNormalizadas(temporada.estadisticas || temporada);
+  }
+
+  return construirEstadisticasNormalizadas(
+    anioNormalizado === ANIO_DATOS_LEGACY ? datos.estadisticas : {}
+  );
+};
+
+const calcularTotalesTemporada = (datos = {}, anio = new Date().getFullYear()) => {
+  return calcularTotales(obtenerEstadisticasTemporada(datos, anio));
+};
+
 const crearMapaLegacy = async (equipo) => {
   const legacy = new Map();
 
@@ -149,6 +196,14 @@ const crearMapaLegacy = async (equipo) => {
 const construirDocumentoEstadisticas = (jugadora, equipo, anterior = {}, legado = null) => {
   const estadisticasPrevias = anterior.estadisticas || legado || {};
   const estadisticasNormalizadas = construirEstadisticasNormalizadas(estadisticasPrevias);
+  const temporadas = { ...(anterior.temporadas || {}) };
+
+  if (!temporadas[String(ANIO_DATOS_LEGACY)]) {
+    temporadas[String(ANIO_DATOS_LEGACY)] = {
+      ...estadisticasNormalizadas,
+      totales: calcularTotales(estadisticasNormalizadas)
+    };
+  }
 
   return {
     uid: jugadora.uid || jugadora.id,
@@ -162,6 +217,7 @@ const construirDocumentoEstadisticas = (jugadora, equipo, anterior = {}, legado 
     activa: jugadora.perfilCompleto !== false,
     estadisticas: estadisticasNormalizadas,
     totales: calcularTotales(estadisticasNormalizadas),
+    temporadas,
     createdAt: anterior.createdAt || serverTimestamp(),
     updatedAt: serverTimestamp()
   };
@@ -211,7 +267,7 @@ export const sincronizarTodasLasEstadisticas = async () => {
 };
 
 export const obtenerEstadisticasEquipo = async (equipo, opciones = {}) => {
-  const { sincronizar = true } = opciones;
+  const { sincronizar = true, anio = new Date().getFullYear() } = opciones;
   const equipoNormalizado = normalizarEquipo(equipo);
   const nombreColeccion = obtenerColeccionEstadisticas(equipoNormalizado);
 
@@ -231,8 +287,7 @@ export const obtenerEstadisticasEquipo = async (equipo, opciones = {}) => {
     const datos = snapshot.docs.map((docSnap) => ({
       id: docSnap.id,
       ...docSnap.data(),
-      estadisticas: construirEstadisticasNormalizadas(docSnap.data().estadisticas),
-      totales: calcularTotales(docSnap.data().estadisticas)
+      totales: calcularTotalesTemporada(docSnap.data(), anio)
     }));
 
     estadisticas.value = datos;
@@ -245,7 +300,7 @@ export const obtenerEstadisticasEquipo = async (equipo, opciones = {}) => {
   }
 };
 
-export const escucharEstadisticasEquipo = (equipo, callback) => {
+export const escucharEstadisticasEquipo = (equipo, callback, anio = new Date().getFullYear()) => {
   const nombreColeccion = obtenerColeccionEstadisticas(equipo);
   if (!nombreColeccion) {
     return () => {};
@@ -255,8 +310,7 @@ export const escucharEstadisticasEquipo = (equipo, callback) => {
     const datos = snapshot.docs.map((docSnap) => ({
       id: docSnap.id,
       ...docSnap.data(),
-      estadisticas: construirEstadisticasNormalizadas(docSnap.data().estadisticas),
-      totales: calcularTotales(docSnap.data().estadisticas)
+      totales: calcularTotalesTemporada(docSnap.data(), anio)
     }));
 
     estadisticas.value = datos;
@@ -320,7 +374,15 @@ const resolverDocumentoEstadistica = async ({ equipo, jugadoraId, jugadoraNombre
   return buscarDocumentoPorNombre(equipo, jugadoraNombre);
 };
 
-export const actualizarContadorEstadistica = async ({ equipo, jugadoraId, jugadoraNombre = '', tipo, campo, delta }) => {
+export const actualizarContadorEstadistica = async ({
+  equipo,
+  jugadoraId,
+  jugadoraNombre = '',
+  tipo,
+  campo,
+  delta,
+  anio = new Date().getFullYear()
+}) => {
   const tipoNormalizado = normalizarTipoEstadistica(tipo);
   const documento = await resolverDocumentoEstadistica({ equipo, jugadoraId, jugadoraNombre });
 
@@ -328,21 +390,35 @@ export const actualizarContadorEstadistica = async ({ equipo, jugadoraId, jugado
     return false;
   }
 
-  const estadisticasActuales = construirEstadisticasNormalizadas(documento.data.estadisticas);
-  const totalesActuales = calcularTotales(estadisticasActuales);
+  const anioNormalizado = normalizarAnioEstadistica(anio);
+  const estadisticasActuales = obtenerEstadisticasTemporada(documento.data, anioNormalizado);
   const siguienteValor = Math.max(0, Number(estadisticasActuales[tipoNormalizado][campo] || 0) + delta);
-  const siguienteTotal = Math.max(0, Number(totalesActuales[campo] || 0) + delta);
+  const nuevasEstadisticas = {
+    ...estadisticasActuales,
+    [tipoNormalizado]: {
+      ...estadisticasActuales[tipoNormalizado],
+      [campo]: siguienteValor
+    }
+  };
 
   await updateDoc(documento.ref, {
-    [`estadisticas.${tipoNormalizado}.${campo}`]: siguienteValor,
-    [`totales.${campo}`]: siguienteTotal,
+    [`temporadas.${anioNormalizado}.competicion`]: nuevasEstadisticas.competicion,
+    [`temporadas.${anioNormalizado}.amistoso`]: nuevasEstadisticas.amistoso,
+    [`temporadas.${anioNormalizado}.totales`]: calcularTotales(nuevasEstadisticas),
     updatedAt: serverTimestamp()
   });
 
   return true;
 };
 
-export const actualizarEstadisticaManualJugadora = async ({ equipo, jugadoraId, tipo, goles, asistencias }) => {
+export const actualizarEstadisticaManualJugadora = async ({
+  equipo,
+  jugadoraId,
+  tipo,
+  goles,
+  asistencias,
+  anio = new Date().getFullYear()
+}) => {
   const tipoNormalizado = normalizarTipoEstadistica(tipo);
   const documento = await resolverDocumentoEstadistica({ equipo, jugadoraId });
 
@@ -350,7 +426,8 @@ export const actualizarEstadisticaManualJugadora = async ({ equipo, jugadoraId, 
     return false;
   }
 
-  const estadisticasActuales = construirEstadisticasNormalizadas(documento.data.estadisticas);
+  const anioNormalizado = normalizarAnioEstadistica(anio);
+  const estadisticasActuales = obtenerEstadisticasTemporada(documento.data, anioNormalizado);
   const nuevoBloque = {
     ...estadisticasActuales[tipoNormalizado],
     goles: Math.max(0, Number(goles || 0)),
@@ -363,15 +440,16 @@ export const actualizarEstadisticaManualJugadora = async ({ equipo, jugadoraId, 
   };
 
   await updateDoc(documento.ref, {
-    [`estadisticas.${tipoNormalizado}`]: nuevoBloque,
-    totales: calcularTotales(nuevasEstadisticas),
+    [`temporadas.${anioNormalizado}.competicion`]: nuevasEstadisticas.competicion,
+    [`temporadas.${anioNormalizado}.amistoso`]: nuevasEstadisticas.amistoso,
+    [`temporadas.${anioNormalizado}.totales`]: calcularTotales(nuevasEstadisticas),
     updatedAt: serverTimestamp()
   });
 
   return true;
 };
 
-export const obtenerTotalesEstadisticasJugadora = async (jugadoraId) => {
+export const obtenerTotalesEstadisticasJugadora = async (jugadoraId, anio = new Date().getFullYear()) => {
   const totales = {
     goles: 0,
     asistencias: 0,
@@ -389,8 +467,7 @@ export const obtenerTotalesEstadisticasJugadora = async (jugadoraId) => {
     }
 
     const data = estadisticaSnap.data();
-    const estadisticasActuales = construirEstadisticasNormalizadas(data.estadisticas);
-    const totalesActuales = data.totales || calcularTotales(estadisticasActuales);
+    const totalesActuales = calcularTotalesTemporada(data, anio);
 
     totales.goles += Number(totalesActuales.goles || 0);
     totales.asistencias += Number(totalesActuales.asistencias || 0);
@@ -400,9 +477,9 @@ export const obtenerTotalesEstadisticasJugadora = async (jugadoraId) => {
   return totales;
 };
 
-export const obtenerResumenPorTipo = (jugadora, tipo) => {
+export const obtenerResumenPorTipo = (jugadora, tipo, anio = new Date().getFullYear()) => {
   const tipoNormalizado = normalizarTipoEstadistica(tipo);
-  const estadisticasActuales = construirEstadisticasNormalizadas(jugadora?.estadisticas);
+  const estadisticasActuales = obtenerEstadisticasTemporada(jugadora, anio);
 
   return {
     ...crearBloqueBase(),

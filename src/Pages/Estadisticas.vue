@@ -430,11 +430,16 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { collection, getDocs } from 'firebase/firestore';
 import { TrophyIcon, FireIcon, SparklesIcon, ChartBarIcon } from '@heroicons/vue/24/solid';
 import { db } from '../firebase/config';
-import { obtenerEstadisticasEquipo, obtenerResumenPorTipo } from '../firebase/estadisticas';
+import {
+  obtenerAnioEstadisticaDesdeFecha,
+  obtenerEstadisticasEquipo,
+  obtenerResumenPorTipo
+} from '../firebase/estadisticas';
 
 const isLoading = ref(false);
 const equipoActivo = ref('ascenso');
 const tipoEstadistica = ref('competicion');
+const anioActual = new Date().getFullYear();
 const jugadoras = ref([]);
 const registroPorId = ref({});
 const mvpPorNombre = ref({});
@@ -540,7 +545,10 @@ const cargarMvp = async () => {
 
     [...entrenamientosSnap.docs, ...partidosSnap.docs]
       .map((docSnap) => docSnap.data() || {})
-      .filter((data) => esTipoSeleccionado(data.tipo) && perteneceAlEquipoActivo(data.equipo) && esPartidoFinalizado(data))
+      .filter((data) => obtenerAnioEstadisticaDesdeFecha(data.fecha) === anioActual
+        && esTipoSeleccionado(data.tipo)
+        && perteneceAlEquipoActivo(data.equipo)
+        && esPartidoFinalizado(data))
       .forEach((data) => {
         totalPartidos += 1;
 

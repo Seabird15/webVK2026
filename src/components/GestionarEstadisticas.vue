@@ -2,7 +2,7 @@
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h2 class="text-2xl font-bold text-gray-900">Gestionar Estadísticas 2026</h2>
+        <h2 class="text-2xl font-bold text-gray-900">Gestionar Estadísticas {{ anioActual }}</h2>
         <p class="text-sm text-gray-500 mt-1">Las jugadoras se sincronizan desde jugadoraRegistro y se editan por equipo.</p>
       </div>
 
@@ -147,6 +147,7 @@ import {
 
 const equipoSeleccionado = ref('ascenso');
 const tipoEstadistica = ref('competicion');
+const anioActual = new Date().getFullYear();
 const jugadoras = ref([]);
 const isLoading = ref(false);
 const guardando = ref(false);

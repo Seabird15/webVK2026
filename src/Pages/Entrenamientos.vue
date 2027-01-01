@@ -55,6 +55,12 @@
             :cumpleanios-hoy="cumpleaniosHoy"
             :proximo-cumpleanios="proximoCumpleanios"
             :estadisticas="estadisticasJugadora"
+            :cargando-estadisticas="cargandoEstadisticasJugadora || primeraCarga"
+            :error-estadisticas="errorEstadisticasJugadora"
+            :anio-estadisticas="anioEstadisticasSeleccionado"
+            :anios-estadisticas="aniosEstadisticasDisponibles"
+            @cambiar-anio-estadisticas="anioEstadisticasSeleccionado = $event"
+            @reintentar-estadisticas="recargarEstadisticasJugadora"
             :porcentaje-asistencia="porcentajeAsistencia"
           />
         </aside>
@@ -599,6 +605,12 @@
         :cumpleanios-hoy="cumpleaniosHoy"
         :proximo-cumpleanios="proximoCumpleanios"
         :estadisticas="estadisticasJugadora"
+        :cargando-estadisticas="cargandoEstadisticasJugadora || primeraCarga"
+        :error-estadisticas="errorEstadisticasJugadora"
+        :anio-estadisticas="anioEstadisticasSeleccionado"
+        :anios-estadisticas="aniosEstadisticasDisponibles"
+        @cambiar-anio-estadisticas="anioEstadisticasSeleccionado = $event"
+        @reintentar-estadisticas="recargarEstadisticasJugadora"
         :porcentaje-asistencia="porcentajeAsistencia"
       />
     </aside>
@@ -1417,7 +1429,11 @@ import { collection, getDocs, doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { obtenerEventosEspeciales } from '../firebase/eventosEspeciales';
 import { obtenerEventosClub, obtenerProximaFechaEventoClub } from '../firebase/eventosClub';
-import { obtenerTotalesEstadisticasJugadora } from '../firebase/estadisticas';
+import {
+  obtenerAnioEstadisticaDesdeFecha,
+  obtenerTotalesEstadisticasJugadora,
+  sincronizarEstadisticasEquipo
+} from '../firebase/estadisticas';
 import InfoUltimaActualizacion from '../components/InfoUltimaActualizacion.vue';
 import CuestionarioBienestar from '../components/CuestionarioBienestar.vue';
 import EncuestaJugadoraVK from '../components/EncuestaJugadoraVK.vue';
@@ -1579,6 +1595,16 @@ const VENTANA_ACTIVA_ENTRENAMIENTO_MS = 60 * 60 * 1000;
 const DURACION_PARTIDO_DEFAULT_MS = 90 * 60 * 1000;
 const VENTANA_MVP_CERRADA_MS = 2 * 60 * 60 * 1000;
 const LIMITE_MVP_MAX_MS = 2 * 24 * 60 * 60 * 1000;
+const ANIO_INICIO_ESTADISTICAS = 2026;
+const anioActual = new Date().getFullYear();
+const anioEstadisticasSeleccionado = ref(anioActual);
+const aniosEstadisticasDisponibles = computed(() => {
+  const anios = [];
+  for (let anio = ANIO_INICIO_ESTADISTICAS; anio <= anioActual; anio += 1) {
+    anios.unshift(anio);
+  }
+  return anios;
+});
 
 const esPartidoOAmistoso = (entrenamiento) => {
   const tipo = (entrenamiento?.tipo || '').toString().toLowerCase();
@@ -1825,12 +1851,14 @@ const obtenerMvpGanadora = (entrenamiento) => {
 };
 
 const totalMvpJugadora = computed(() => {
-  const nombreJugadora = normalizarNombre(nombreCompletoJugadora.value);
+  const nombreJugadora = normalizarNombreMvp(nombreCompletoJugadora.value);
   if (!nombreJugadora) return 0;
 
   return entrenamientos.value.filter((entrenamiento) => {
     const ganadora = obtenerMvpGanadora(entrenamiento);
-    return ganadora && normalizarNombre(ganadora.nombre) === nombreJugadora;
+    return ganadora
+      && obtenerAnioEstadisticaDesdeFecha(entrenamiento.fecha) === anioEstadisticasSeleccionado.value
+      && normalizarNombreMvp(ganadora.nombre) === nombreJugadora;
   }).length;
 });
 
@@ -1866,7 +1894,13 @@ const mvpDisponibleDesdeTextoSeleccionado = computed(() => {
   });
 });
 
-const normalizarNombreMvp = (nombre) => (nombre || '').toString().trim().toLowerCase();
+const normalizarNombreMvp = (nombre) => (nombre || '')
+  .toString()
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .trim()
+  .replace(/\s+/g, ' ')
+  .toLowerCase();
 
 const construirNombreJugadoraMvp = (jugadora = {}) => {
   const nombreCompleto = `${jugadora?.nombre || ''} ${jugadora?.apellido || ''}`.trim();
@@ -2171,6 +2205,10 @@ const esEntrenamientoContabilizable = (entrenamiento) => {
   return !esPartidoOAmistoso(entrenamiento);
 };
 
+const totalesEstadisticasJugadora = ref({ goles: 0, asistencias: 0 });
+const cargandoEstadisticasJugadora = ref(false);
+const errorEstadisticasJugadora = ref('');
+
 const estadisticasJugadora = computed(() => {
   const entrenamientosTemporada = entrenamientos.value.filter(
     (entrenamiento) => esEntrenamientoContabilizable(entrenamiento) && (!jugadoraData.value || jugadoraCuentaParaAsistencia(jugadoraData.value, entrenamiento))
@@ -2185,8 +2223,8 @@ const estadisticasJugadora = computed(() => {
   return {
     confirmadas,
     total,
-    goles: jugadoraData.value?.goles,
-    asistencias: jugadoraData.value?.asistencias,
+    goles: totalesEstadisticasJugadora.value.goles,
+    asistencias: totalesEstadisticasJugadora.value.asistencias,
     mvp: totalMvpJugadora.value
   };
 });
@@ -2616,16 +2654,51 @@ const calcularSimilitudNombre = (nombre1, nombre2) => {
   return 1 - (dp[n][m] / max);
 };
 
-const cargarEstadisticasJugadora = async () => {
-  if (!jugadoraAuthUser.value?.uid || !jugadoraData.value) return;
+let solicitudEstadisticasJugadora = 0;
+
+const cargarEstadisticasJugadora = async (uid, jugadora, anio, sincronizar = true) => {
+  const solicitudActual = ++solicitudEstadisticasJugadora;
+  totalesEstadisticasJugadora.value = { goles: 0, asistencias: 0 };
+  cargandoEstadisticasJugadora.value = Boolean(uid);
+  errorEstadisticasJugadora.value = '';
+  if (!uid) return;
 
   try {
-    const totales = await obtenerTotalesEstadisticasJugadora(jugadoraAuthUser.value.uid);
-    jugadoraData.value.goles = Number(totales.goles || 0);
-    jugadoraData.value.asistencias = Number(totales.asistencias || 0);
+    if (sincronizar) {
+      const equiposConEstadisticas = obtenerEquiposJugadoraDesdeDatos(jugadora)
+        .filter((equipo) => equipo === 'ascenso' || equipo === 'serieC');
+      await Promise.all(equiposConEstadisticas.map(sincronizarEstadisticasEquipo));
+    }
+
+    const totales = await obtenerTotalesEstadisticasJugadora(uid, anio);
+    if (
+      solicitudActual !== solicitudEstadisticasJugadora
+      || uid !== jugadoraAuthUser.value?.uid
+      || anio !== anioEstadisticasSeleccionado.value
+    ) return;
+
+    totalesEstadisticasJugadora.value = {
+      goles: Number(totales.goles || 0),
+      asistencias: Number(totales.asistencias || 0)
+    };
   } catch (err) {
     console.error('Error cargando estadísticas de la jugadora:', err);
+    if (solicitudActual === solicitudEstadisticasJugadora) {
+      errorEstadisticasJugadora.value = 'No se pudieron cargar las estadísticas.';
+    }
+  } finally {
+    if (solicitudActual === solicitudEstadisticasJugadora) {
+      cargandoEstadisticasJugadora.value = false;
+    }
   }
+};
+
+const recargarEstadisticasJugadora = () => {
+  cargarEstadisticasJugadora(
+    jugadoraAuthUser.value?.uid,
+    jugadoraData.value,
+    anioEstadisticasSeleccionado.value
+  );
 };
 
 const cargarEventosClub = async () => {
@@ -2862,7 +2935,6 @@ onMounted(async () => {
   cargarBannerMensualidad();
   await cargarEventosClub();
   await cargarProximoCumpleanios();
-  cargarEstadisticasJugadora();
 
   unsubMuroMensajesClub = escucharMuroMensajesClub((datos) => {
     murosMensajes.value = datos;
@@ -2888,6 +2960,26 @@ watch(
     unsubEstadosInscripcion.value = escucharEstadosInscripcionJugadora(uid, (estados) => {
       estadoInscripcion.value = estados;
     });
+  },
+  { immediate: true }
+);
+
+watch(
+  [
+    () => jugadoraAuthUser.value?.uid,
+    () => Boolean(jugadoraData.value),
+    () => jugadoraData.value?.equipo,
+    () => JSON.stringify(jugadoraData.value?.equipos || []),
+    () => anioEstadisticasSeleccionado.value
+  ],
+  ([uid, perfilDisponible, equipo, equipos, anio], valoresAnteriores) => {
+    const debeSincronizar = !valoresAnteriores
+      || valoresAnteriores[0] !== uid
+      || valoresAnteriores[1] !== perfilDisponible
+      || valoresAnteriores[2] !== equipo
+      || valoresAnteriores[3] !== equipos;
+
+    cargarEstadisticasJugadora(uid, jugadoraData.value, anio, debeSincronizar);
   },
   { immediate: true }
 );

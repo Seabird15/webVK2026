@@ -1916,6 +1916,7 @@ const formatearResumenEmail = (emailNotification = {}) => {
     partial: 'Parcial',
     failed: 'Error',
     no_recipients: 'Sin destinatarias',
+    no_pending_recipients: 'Sin pendientes de aviso',
     skipped_missing_config: 'Falta configuración',
     disabled: 'Desactivado'
   };
@@ -1938,6 +1939,12 @@ const reenviarCorreoRecordatorio = async () => {
   try {
     const result = await solicitarRecordatorioCorreoEntrenamiento(entrenamientoDetallado.value.id);
     aplicarEmailNotificationLocal(result?.emailNotification);
+
+    if (result?.emailNotification?.status === 'no_pending_recipients') {
+      alert('No se enviaron correos: todas las jugadoras ya están confirmadas o registraron una baja.');
+      return;
+    }
+
     alert(result?.success ? 'Solicitud de recordatorio enviada. El correo se procesará en unos segundos.' : 'La solicitud se registró con observaciones. Revisa el estado del entrenamiento.');
   } catch (error) {
     alert(error.message || 'No se pudo reenviar el correo recordatorio.');

@@ -18,7 +18,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './config';
 import { ref } from 'vue';
-import { actualizarContadorEstadistica } from './estadisticas';
+import { actualizarContadorEstadistica, obtenerAnioEstadisticaDesdeFecha } from './estadisticas';
 import { obtenerDatosTemporadaCompetencia } from '../utils/temporadasCompetencias';
 
 export const partidos = ref([]);
@@ -132,7 +132,9 @@ export const registrarGol = async (
     await actualizarEstadisticaGol(
       jugadoraNombre,
       partidoData.equipo,
-      partidoData.tipo
+      partidoData.tipo,
+      null,
+      obtenerAnioEstadisticaDesdeFecha(partidoData.fecha)
     );
 
     return true;
@@ -197,7 +199,9 @@ export const deshacerGol = async (
     await decrementarEstadisticaGol(
       jugadoraNombre,
       partidoData.equipo,
-      partidoData.tipo
+      partidoData.tipo,
+      null,
+      obtenerAnioEstadisticaDesdeFecha(partidoData.fecha)
     );
 
     return true;
@@ -243,7 +247,9 @@ export const registrarAsistencia = async (
     await actualizarEstadisticaAsistencia(
       jugadoraNombre,
       partidoData.equipo,
-      partidoData.tipo
+      partidoData.tipo,
+      null,
+      obtenerAnioEstadisticaDesdeFecha(partidoData.fecha)
     );
 
     return true;
@@ -254,7 +260,13 @@ export const registrarAsistencia = async (
   }
 };
 
-export const actualizarEstadisticaGol = async (jugadoraNombre, equipoPartido, tipoPartido, jugadoraId = null) => {
+export const actualizarEstadisticaGol = async (
+  jugadoraNombre,
+  equipoPartido,
+  tipoPartido,
+  jugadoraId = null,
+  anio = new Date().getFullYear()
+) => {
   try {
     await actualizarContadorEstadistica({
       equipo: equipoPartido,
@@ -262,14 +274,21 @@ export const actualizarEstadisticaGol = async (jugadoraNombre, equipoPartido, ti
       jugadoraNombre,
       tipo: tipoPartido,
       campo: 'goles',
-      delta: 1
+      delta: 1,
+      anio
     });
   } catch (err) {
     console.error('❌ Error actualizando estadística de gol:', err);
   }
 };
 
-export const decrementarEstadisticaGol = async (jugadoraNombre, equipoPartido, tipoPartido, jugadoraId = null) => {
+export const decrementarEstadisticaGol = async (
+  jugadoraNombre,
+  equipoPartido,
+  tipoPartido,
+  jugadoraId = null,
+  anio = new Date().getFullYear()
+) => {
   try {
     await actualizarContadorEstadistica({
       equipo: equipoPartido,
@@ -277,14 +296,21 @@ export const decrementarEstadisticaGol = async (jugadoraNombre, equipoPartido, t
       jugadoraNombre,
       tipo: tipoPartido,
       campo: 'goles',
-      delta: -1
+      delta: -1,
+      anio
     });
   } catch (err) {
     console.error('Error decrementando gol de estadísticas:', err);
   }
 };
 
-export const decrementarEstadisticaAsistencia = async (jugadoraNombre, equipoPartido, tipoPartido, jugadoraId = null) => {
+export const decrementarEstadisticaAsistencia = async (
+  jugadoraNombre,
+  equipoPartido,
+  tipoPartido,
+  jugadoraId = null,
+  anio = new Date().getFullYear()
+) => {
   try {
     await actualizarContadorEstadistica({
       equipo: equipoPartido,
@@ -292,14 +318,21 @@ export const decrementarEstadisticaAsistencia = async (jugadoraNombre, equipoPar
       jugadoraNombre,
       tipo: tipoPartido,
       campo: 'asistencias',
-      delta: -1
+      delta: -1,
+      anio
     });
   } catch (err) {
     console.error('Error decrementando asistencia de estadísticas:', err);
   }
 };
 
-export const actualizarEstadisticaAsistencia = async (jugadoraNombre, equipoPartido, tipoPartido, jugadoraId = null) => {
+export const actualizarEstadisticaAsistencia = async (
+  jugadoraNombre,
+  equipoPartido,
+  tipoPartido,
+  jugadoraId = null,
+  anio = new Date().getFullYear()
+) => {
   try {
     await actualizarContadorEstadistica({
       equipo: equipoPartido,
@@ -307,7 +340,8 @@ export const actualizarEstadisticaAsistencia = async (jugadoraNombre, equipoPart
       jugadoraNombre,
       tipo: tipoPartido,
       campo: 'asistencias',
-      delta: 1
+      delta: 1,
+      anio
     });
   } catch (err) {
     console.error('❌ Error actualizando estadística de asistencia:', err);

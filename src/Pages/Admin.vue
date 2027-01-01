@@ -639,12 +639,12 @@
             <GestionarCampeonatoInterno2 />
           </div>
 
-          <div v-if="activeTab === 'encuesta-jugadora-vk' && esAdmin">
-            <EncuestaJugadoraVK :es-admin="esAdmin" :puede-votar="false" />
-          </div>
-
           <div v-if="activeTab === 'encuestas-club' && esAdmin">
             <GestionEncuestasClub />
+          </div>
+
+          <div v-if="activeTab === 'pagos' && esAdmin">
+            <GestionPagosMensualidad />
           </div>
 
           <!-- Estadísticas -->
@@ -660,10 +660,6 @@
           <!-- Editar Resultados de Partidos -->
           <div v-if="activeTab === 'resultados-partidos'">
             <EditorResultadosPartidosAdmin />
-          </div>
-
-          <div v-if="activeTab === 'ultimos-resultados'">
-            <GestionarUltimosResultados />
           </div>
         </div>
       </div>
@@ -690,6 +686,7 @@ import {
   CheckIcon,
   ClockIcon,
   GiftIcon,
+  CurrencyDollarIcon,
   PencilIcon,
   FlagIcon,
   CheckCircleIcon,
@@ -701,8 +698,8 @@ import GestionarBannerMensualidad from '../components/GestionarBannerMensualidad
 import GestionarRankingAsistencia from '../components/GestionarRankingAsistencia.vue';
 import GestionarSeguimientoEntrenamientos from '../components/GestionarSeguimientoEntrenamientos.vue';
 import GestionarCampeonatoInterno2 from '../components/GestionarCampeonatoInterno2.vue';
-import EncuestaJugadoraVK from '../components/EncuestaJugadoraVK.vue';
 import GestionEncuestasClub from '../components/GestionEncuestasClub.vue';
+import GestionPagosMensualidad from '../components/GestionPagosMensualidad.vue';
 import GestionarEstadisticas from '../components/GestionarEstadisticas.vue';
 import GestionarSliderHome from '../components/GestionarSliderHome.vue';
 import GestionarSolicitudesRegistro from '../components/GestionarSolicitudesRegistro.vue';
@@ -712,7 +709,6 @@ import GestionarEntrenamientos from '../components/GestionarEntrenamientos.vue';
 import GestionarEventosClub from '../components/GestionarEventosClub.vue';
 import GestionarPartidos from '../components/GestionarPartidos.vue';
 import EditorResultadosPartidosAdmin from '../components/EditorResultadosPartidosAdmin.vue';
-import GestionarUltimosResultados from '../components/GestionarUltimosResultados.vue';
 import { entrenamientos, fetchTodosEntrenamientos, finalizarVotacionMvpEntrenamiento } from '../firebase/entrenamientos';
 import VistaJugadorasAdmin from '../components/VistaJugadorasAdmin.vue';
 import ListadoJugadorasAdmin from '../components/ListadoJugadorasAdmin.vue';
@@ -796,7 +792,6 @@ const tabs = computed(() => {
     { id: 'galeria', label: 'Galería', icon: CameraIcon },
     { id: 'estadisticas', label: 'Estadísticas', icon: ArrowTrendingUpIcon },
     { id: 'resultados-partidos', label: 'Editar Resultados en tiempo real', icon: TrophyIcon },
-    { id: 'ultimos-resultados', label: 'Editar últimos resultados vista home', icon: FlagIcon },
   ];
 
   if (esAdmin.value) {
@@ -825,10 +820,11 @@ const tabs = computed(() => {
     });
 
     baseTabs.push({
-      id: 'encuesta-jugadora-vk',
-      label: 'Votación Jugadora VK',
-      icon: TrophyIcon,
+      id: 'pagos',
+      label: 'Pagos',
+      icon: CurrencyDollarIcon,
     });
+
   }
 
   return baseTabs;

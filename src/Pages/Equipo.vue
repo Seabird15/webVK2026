@@ -102,93 +102,6 @@
         </div>
       </div>
 
-      <!-- Contenido especial para Futsal -->
-      <div v-else-if="activeTab === 'futsal'">
-        <!-- Banner Futsal -->
-        <div class="eq-fade eq-paper rounded-4xl px-6 py-8 sm:px-8 lg:px-10 lg:py-10">
-          <div class="grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-10">
-            <div>
-              <p class="text-[0.72rem] font-black uppercase tracking-[0.22em] text-(--eq-primary)">Proyecto Municipal Puente Alto</p>
-              <h2 class="mt-3 text-[clamp(2rem,4vw,3.2rem)] font-black uppercase leading-[0.94] text-(--eq-ink)" style="font-family: 'Gobold High', sans-serif;">
-                Taller de Futsal
-              </h2>
-            </div>
-            <div class="space-y-4 text-[1rem] leading-8 text-(--eq-muted) sm:text-[1.05rem]">
-              <p>
-                De noviembre a febrero, gracias a un proyecto ganado en la Municipalidad de Puente Alto,
-                abrimos los espacios para entrenar una nueva disciplina: <strong class="text-(--eq-ink)">el Futsal</strong>.
-              </p>
-              <p>
-                Este taller fue un hito para el club. Permitió que nuestras jugadoras desarrollaran nuevas
-                habilidades y que llegaran nuevas integrantes que hoy son parte de la familia vikinga.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Aviso partido amistoso -->
-        <div class="eq-fade mt-8 rounded-4xl border border-(--eq-primary)/20 bg-[linear-gradient(135deg,rgba(44,207,191,0.08),rgba(216,178,85,0.06))] px-6 py-8 text-center sm:px-10">
-          <p class="text-[0.72rem] font-black uppercase tracking-[0.22em] text-(--eq-primary)">Próximamente</p>
-          <h3 class="mt-3 text-[clamp(1.6rem,4vw,2.6rem)] font-black uppercase leading-[0.95] text-white" style="font-family: 'Gobold High', sans-serif;">
-            Partido amistoso cierre Taller Futsal 2025-2026
-          </h3>
-        </div>
-
-        <!-- Collage de fotos -->
-        <div class="eq-fade mt-10 grid gap-6 lg:grid-cols-2">
-          <div class="relative overflow-hidden rounded-4xl border border-white/10 bg-white/5">
-            <img :src="fotoFutsal1" alt="Taller de Futsal" class="h-80 w-full object-cover sm:h-96" />
-          </div>
-          <div class="relative overflow-hidden rounded-4xl border border-white/10 bg-white/5">
-            <img :src="fotoFutsal2" alt="Entrenamientos Futsal" class="h-80 w-full object-cover sm:h-96" />
-          </div>
-        </div>
-
-        <!-- Logros del proyecto -->
-        <div class="eq-fade mt-10 grid gap-4 sm:grid-cols-3">
-          <div class="rounded-3xl border border-white/10 bg-white/5 px-5 py-6 text-center">
-            <ShoppingBagIcon class="mx-auto h-10 w-10 text-(--eq-primary)" />
-            <h4 class="mt-3 text-sm font-black uppercase tracking-wide text-white">Mejores implementos</h4>
-            <p class="mt-2 text-sm leading-relaxed text-white/60">Equipamiento de calidad para todas las categorías</p>
-          </div>
-          <div class="rounded-3xl border border-white/10 bg-white/5 px-5 py-6 text-center">
-            <UserGroupIcon class="mx-auto h-10 w-10 text-(--eq-primary)" />
-            <h4 class="mt-3 text-sm font-black uppercase tracking-wide text-white">Nuevas integrantes</h4>
-            <p class="mt-2 text-sm leading-relaxed text-white/60">Jugadoras que se sumaron a Escuela y Ascenso</p>
-          </div>
-          <div class="rounded-3xl border border-white/10 bg-white/5 px-5 py-6 text-center">
-            <BoltIcon class="mx-auto h-10 w-10 text-(--eq-primary)" />
-            <h4 class="mt-3 text-sm font-black uppercase tracking-wide text-white">Continuidad</h4>
-            <p class="mt-2 text-sm leading-relaxed text-white/60">Entrenamiento constante durante todo el proyecto</p>
-          </div>
-        </div>
-
-        <!-- Cierre futsal -->
-        <div class="eq-fade mt-10 rounded-4xl border border-white/10 bg-white/5 px-6 py-8 sm:px-10">
-          <h3 class="text-[clamp(1.6rem,4vw,2.4rem)] font-black uppercase leading-[0.95] text-white" style="font-family: 'Gobold High', sans-serif;">
-            Seguiremos abriendo espacios
-          </h3>
-          <p class="mt-4 max-w-3xl text-[1rem] leading-8 text-white/72 sm:text-[1.05rem]">
-            El taller cerró en febrero dejando frutos importantes: nuevas compañeras, mejor equipamiento
-            y la certeza de que cuando abrimos la puerta, llegan mujeres que quieren quedarse.
-          </p>
-          <div class="mt-6 flex flex-wrap gap-4">
-            <div class="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2">
-              <CalendarIcon class="h-5 w-5 text-(--eq-primary)" />
-              <span class="text-sm font-bold text-white/80">Nov – Feb</span>
-            </div>
-            <div class="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2">
-              <MapPinIcon class="h-5 w-5 text-(--eq-primary)" />
-              <span class="text-sm font-bold text-white/80">Puente Alto</span>
-            </div>
-            <div class="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2">
-              <TrophyIcon class="h-5 w-5 text-(--eq-primary)" />
-              <span class="text-sm font-bold text-white/80">Finalizado</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <!-- Contenido normal para Ascenso, Serie C y Escuela -->
       <div v-else-if="equipoActual">
         <!-- Descripción del equipo -->
@@ -255,11 +168,8 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue';
-import { ShoppingBagIcon, UserGroupIcon, BoltIcon, CalendarIcon, MapPinIcon, TrophyIcon } from '@heroicons/vue/24/outline';
 import { trackTabChange } from '../composables/useAnalytics';
 import logoVikingas from '../utils/logoVikingas.js';
-import fotoFutsal1 from '@/assets/futsal1.jpeg';
-import fotoFutsal2 from '@/assets/fustal2.jpeg';
 import fotoYesi from '@/assets/ct/WhatsApp Image 2026-05-27 at 17.21.16.jpeg';
 import fotoLucas from '@/assets/ct/701612690_18067511408679446_5594093179394221215_n.webp';
 import { obtenerEquipoCompletoRegistro } from '../firebase/jugadorasAuth';
@@ -273,7 +183,6 @@ const tabs = [
   { id: 'serie-c', label: 'Serie C' },
   { id: 'escuela', label: 'Escuela' },
   { id: 'cuerpo-tecnico', label: 'Cuerpo técnico' },
-  { id: 'futsal', label: 'Futsal' },
 ];
 
 const cuerpoTecnico = [
@@ -319,11 +228,6 @@ const equiposBase = {
     titulo: 'Escuela',
     kicker: 'Formadas en',
     descripcion: 'La Escuela es donde todo empieza. Mujeres que vuelven a la pelota después de años, que se atreven a entrar a la cancha por primera vez o que simplemente necesitaban un lugar donde sentirse parte. Acá se aprende fútbol, sí, pero sobre todo se aprende que siempre hay espacio para volver.',
-  },
-  futsal: {
-    titulo: 'Futsal',
-    kicker: 'Proyecto especial',
-    descripcion: 'Fútbol de salón con toda la energía vikinga. Jugadoras ágiles, técnicas y rápidas en un formato que complementa lo que hacemos en cancha grande.',
   }
 };
 
@@ -332,15 +236,13 @@ const equipos = ref({
   ascenso: { ...equiposBase.ascenso, directoraTecnica: null, preparadorPorteras: null, porteras: [], defensas: [], alas: [], medio: [], delanteras: [] },
   'serie-c': { ...equiposBase['serie-c'], directoraTecnica: null, preparadorPorteras: null, porteras: [], defensas: [], alas: [], medio: [], delanteras: [] },
   escuela: { ...equiposBase.escuela, directoraTecnica: null, preparadorPorteras: null, porteras: [], defensas: [], alas: [], medio: [], delanteras: [] },
-  futsal: { ...equiposBase.futsal, directoraTecnica: null, preparadorPorteras: null, porteras: [], defensas: [], alas: [], medio: [], delanteras: [] },
 });
 
 const equipoActual = computed(() => equipos.value[activeTab.value]);
 
 // Cargar datos del equipo desde Firestore
 const cargarEquipo = async (equipoId) => {
-  // No cargar datos para futsal ya que es contenido estático
-  if (equipoId === 'futsal' || equipoId === 'cuerpo-tecnico') {
+  if (equipoId === 'cuerpo-tecnico') {
     return;
   }
   
